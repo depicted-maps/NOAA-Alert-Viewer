@@ -1,171 +1,140 @@
-// NOAA Alert Viewer — existing Experience Builder gauge= URLs remain unchanged.
-'use strict';
-(()=>{
-const M=window.GaugeAlerts, q=new URLSearchParams(location.search), $=id=>document.getElementById(id);
-const zone='America/New_York', day=new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'short',month:'short',day:'numeric',year:'numeric'}),
- time=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',timeZoneName:'short'}),
- ticks=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'});
-const stamp=d=>day.format(new Date(d))+' · '+time.format(new Date(d));
-const dateValue=x=>typeof x==='string'?Date.parse(x):NaN;
-let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=history.state?.alertDetailKey??null,lastRenderKey='',lastSuccess=null;
-const status=(label)=>{$('status').textContent=label;};
-function clock(){const n=Date.now();$('clock').textContent=stamp(n);if(station&&feed?.ok)render(false);}
-function rememberDetail(key){
- try{history.replaceState({...history.state,alertDetailKey:key},'');}catch{}
+"use strict";
+// v1.01.9: compact typography and toolbar alignment; v1.01.8: continuous pastel legend header and restored dark threshold labels; unchanged station/data logic. Independent Apache ECharts implementation. No NOAA site code copied.
+const $=id=>document.getElementById(id);
+const query=new URLSearchParams(location.search);const raw=(query.get('station')||'NWPR1').trim().toUpperCase();
+const embedded=query.get('embed')==='1'&&query.get('compact')!=='0';
+const expandedUrl=new URL(location.href);expandedUrl.searchParams.delete('embed');expandedUrl.searchParams.delete('compact');$('expand').href=expandedUrl.href;
+if(embedded)document.querySelector('.hint').textContent='Drag navigator handles to zoom or use Zoom presets';
+const id=raw.replace(/^NWS(?=[A-Z0-9]{5}$)/,'');const valid=/^[A-Z0-9]{5,8}$/.test(id);
+const url='https://api.water.noaa.gov/nwps/v1/gauges/'+encodeURIComponent(id);
+const official='https://water.noaa.gov/gauges/'+id.toLowerCase()+'#hg=official';
+$('official').href=official;$('officialFooter').href=official;$('dataLink').href=url+'/stageflow';
+let chart=null, meta=null, observed=null, predicted=null, fullObs=[], fullForecast=[], lastCutoff=null, zoomWindow=null, metric='primary';
+let retrieval=0, errorLogged=false;
+// Match the visible upper flood band: the mark areas are drawn at 40%
+// opacity over a white grid. Never add a non-existent flood category.
+const COMPACT_GRID={left:62,right:24,top:28,bottom:38};
+const FLOOD_BAND_OPACITY=.4;
+function legendBandColor(cats,yMax,showFlood){
+ const top=showFlood?cats.filter(c=>c.value<yMax).at(-1):null;
+ if(!top)return '#ffffff';
+ const rgb=[1,3,5].map(i=>Math.round(255*(1-FLOOD_BAND_OPACITY)+parseInt(top.color.slice(i,i+2),16)*FLOOD_BAND_OPACITY));
+ return '#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('');
 }
-function hideDetails(){detailKey=null;rememberDetail(null);$('details').hidden=true;$('detail-content').replaceChildren();}
-$('close').addEventListener('click',hideDetails);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')hideDetails();});
-function text(parent,tag,value){const n=document.createElement(tag);n.textContent=value;parent.append(n);return n;}
-function safeAlertURL(p){
- const raw=p['@id']||p.id;
- const u=String(raw||'').startsWith('urn:')?'https://api.weather.gov/alerts/'+raw:raw;
- try{const url=new URL(u);if(url.origin==='https://api.weather.gov'&&url.pathname.startsWith('/alerts/'))return url.href;}catch{}
- return null;
+// Header sits immediately above the actual plot rectangle and is decoration
+// only. It neither extends the stage axis nor changes flood band thresholds.
+let compactLegendFill='#ffffff';
+function compactLegendHeader(width){
+ return {id:'compactLegendHeader',type:'rect',left:COMPACT_GRID.left,top:4,z:-1,silent:true,
+  shape:{x:0,y:0,width:Math.max(0,width-COMPACT_GRID.left-COMPACT_GRID.right),height:COMPACT_GRID.top-4},
+  style:{fill:compactLegendFill}};
 }
-// CAP ends is the warning end; expires is only the message validity.
-const longDay=new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'long',month:'long',day:'numeric',year:'numeric'});
-const validity=d=>longDay.format(new Date(d))+' · '+time.format(new Date(d));
-function endLabel(p){
- if(Number.isFinite(dateValue(p.ends)))return 'until '+validity(p.ends);
- const when=M.bullet(p.description,'WHEN').replace(/\s+/g,' ').trim();
- return /^until further notice[.!]?$/i.test(when)?'until further notice':'end not specified by NWS';
+function resizeChart(){
+ if(!chart)return;
+ chart.resize();
+ if(embedded)chart.setOption({graphic:[compactLegendHeader(chart.getWidth())]});
+ requestAnimationFrame(updateWatermarks);
 }
-function locationName(r){return (r.a.where||station.name).replace(/\s+/g,' ').replace(/\.$/,'');}
-function impactsExcerpt(p){
- const raw=M.bullet(p.description,'IMPACTS').replace(/\s+/g,' ').trim();
- if(!raw)return '';
- // Match the opening three sentences in the approved example, preserving decimal stages.
- const sentences=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('en-US',{granularity:'sentence'}).segment(raw)].map(x=>x.segment.trim()):[raw];
- return sentences.slice(0,3).join(' ')+(sentences.length>3?' …':'');
+const fmtTime=t=>new Date(t).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+function warn(msg){$('warning').hidden=false;$('warning').textContent=embedded?'NOAA data unavailable or could not be refreshed.':msg;$('warning').title=msg;}
+function clearWarn(){$('warning').hidden=true;$('warning').textContent='';}
+async function fetchJson(u){const r=await fetch(u,{cache:'no-store',headers:{Accept:'application/json'}});if(!r.ok)throw Error('NOAA HTTP '+r.status+' for '+u);return r.json();}
+// RiverWise-derived value/series validation; original copyright and MIT license retained.
+function numeric(v){if(v==null||v==='')return null;let n=Number(v);return Number.isFinite(n)&&n>-900?n:null;}
+function points(p){let array=Array.isArray(p?.data)?p.data:Array.isArray(p?.values)?p.values:Array.isArray(p)?p:[];
+ return array.map(v=>{let t=Date.parse(v.validTime??v.time??v.timestamp??v.dateTime);let value=v.primary??v.stage; if(value&&typeof value==='object')value=value.value??value.stage;return [t,numeric(value)];}).filter(p=>Number.isFinite(p[0])&&p[1]!=null).sort((a,b)=>a[0]-b[0]);}
+function categories(m){const c=m?.flood?.categories??m?.floodCategories??{};return [['action','Action','#f3eb9d'],['minor','Minor Flood','#fce3b9'],['moderate','Moderate Flood','#f6c4b9'],['major','Major Flood','#edc6ef']].map(([k,label,color])=>{let o=c[k];let value=numeric(o&&typeof o==='object'?o.stage??o.primary:o);return {key:k,label,color,value};}).filter(x=>x.value!=null).sort((a,b)=>a.value-b.value);}
+function chartData(){fullObs=points(observed);const forecastRaw=points(predicted);lastCutoff=fullObs.length?fullObs[fullObs.length-1][0]:null;
+ fullForecast=lastCutoff==null?forecastRaw:forecastRaw.filter(p=>p[0]>lastCutoff);
+ if(lastCutoff!=null&&fullForecast.some(p=>p[0]<=lastCutoff))throw Error('Observed/forecast overlap invariant');
+ return [fullObs,fullForecast];}
+function limits(data,cat){let vals=data.flatMap(arr=>arr.map(p=>p[1]));if($('scaleFlood').checked)vals.push(...cat.map(c=>c.value));const low=Math.min(...vals),high=Math.max(...vals),span=Math.max(.1,high-low);return [low-span*.1,high+span*.1];}
+function bounds(){const data=fullObs.concat(fullForecast);if(!data.length)return null;return [Math.min(...data.map(p=>p[0])),Math.max(...data.map(p=>p[0]))];}
+function clampWindow(start,end){const b=bounds();if(!b)return null;const [lo,hi]=b;const total=Math.max(hi-lo,3600000);let width=Math.min(Math.max(end-start,3600000),total);start=Math.max(lo,Math.min(start,hi-width));return [start,start+width];}
+function setupZoomWindow(){const b=bounds();if(!b)return;
+ if(zoomWindow===null){const [low,high]=b;const cutoff=lastCutoff??high;
+ // Native-inspired starting view: observed history on left and future forecast on right.
+ const start=Math.max(low,cutoff-3*864e5),end=Math.min(high,cutoff+3*864e5);
+ zoomWindow=clampWindow(start,end>start?end:high);
+ }else{zoomWindow=clampWindow(...zoomWindow);}}
+function setTimeWindow(start,end){if(!chart)return;const next=clampWindow(start,end);if(!next)return;zoomWindow=next;
+ // Update the live ECharts axis range without replacing the chart instance or resetting navigator state.
+ chart.dispatchAction({type:'dataZoom',dataZoomId:'navigator',startValue:next[0],endValue:next[1]});
+ chart.dispatchAction({type:'dataZoom',dataZoomId:'wheel',startValue:next[0],endValue:next[1]});
 }
-function showDetails(r){
- detailKey=r.key;rememberDetail(r.key);
- const p=r.p, parent=$('detail-content');parent.replaceChildren();
- const head=text(parent,'div','');head.className='warning-heading';
- text(head,'strong',p.event);
- const url=safeAlertURL(p);
- if(url){
-  const link=text(head,'span',' (');link.className='bulletin-link';
-  const a=text(link,'a','View Here');const dest=new URL('bulletin.html',location.href);
-  dest.searchParams.set('alert',url);dest.searchParams.set('return',location.pathname+location.search+location.hash);a.href=dest.href;a.target='_self';link.append(document.createTextNode(')'));
- }
- const place=text(parent,'div','');place.className='warning-heading';
- text(place,'strong',locationName(r));const suffix=text(place,'span',' '+endLabel(p));suffix.className='warning-end';
- const valid=text(parent,'div','Valid through '+(Number.isFinite(dateValue(p.expires))?validity(p.expires):'not specified by NWS'));valid.className='warning-validity';
- const impact=text(parent,'p','');impact.className='warning-impacts';
- text(impact,'strong','Impacts: ');impact.append(document.createTextNode(impactsExcerpt(p)||'Not specified by the National Weather Service.'));
- $('details').hidden=false;
+// Keep the NOAA seal fixed at the plot midpoint; tie "Official Forecast" to the
+// visible intersection of the forecast time domain and the current x-axis window.
+// This only moves decoration: chart coordinates and NOAA values are never changed.
+function updateWatermarks(){
+ if(!chart)return;
+ const emblem=document.querySelector('.noaa-plot-watermark');
+ const label=$('forecastWatermark');
+ const plot=document.getElementById('chart');
+ if(!emblem||!label||!plot)return;
+ const model=chart.getModel();const grid=model?.getComponent('grid',0)?.coordinateSystem;
+ const axis=model?.getComponent('xAxis',0)?.axis;
+ if(!grid||!axis){label.style.display='none';return;}
+ const rect=grid.getRect();const extent=axis.scale.getExtent();
+ if(!extent||!extent.every(Number.isFinite)||extent[1]<=extent[0]){label.style.display='none';return;}
+ // ECharts pixels are relative to the chart element, which fills chart-container.
+ const diameter=Math.max(0,Math.min(315,rect.height*.90,rect.width*.36));
+ emblem.style.width=diameter+'px';emblem.style.height=diameter+'px';
+ emblem.style.left=(rect.x+rect.width/2-diameter/2)+'px';
+ emblem.style.top=(rect.y+rect.height/2-diameter/2)+'px';
+ if(!fullForecast.length){label.style.display='none';return;}
+ const firstFuture=fullForecast[0][0];
+ const start=Math.max(extent[0],firstFuture);const end=Math.min(extent[1],fullForecast[fullForecast.length-1][0]);
+ if(end<=start){label.style.display='none';return;}
+ const x1=chart.convertToPixel({xAxisIndex:0},start);
+ const x2=chart.convertToPixel({xAxisIndex:0},end);
+ const left=Math.max(rect.x,Math.min(x1,x2)),right=Math.min(rect.x+rect.width,Math.max(x1,x2));
+ if(!Number.isFinite(left)||!Number.isFinite(right)||right-left<8){label.style.display='none';return;}
+ label.style.display='block';label.style.left=left+'px';label.style.top=rect.y+'px';
+ label.style.width=(right-left)+'px';label.style.height=rect.height+'px';
+ // Center the wording in the *visible forecast*, not in the browser viewport.
+ label.firstElementChild.style.left='50%';
 }
-function drawTrack(records,now){
- const track=$('track');track.replaceChildren();
- for(let i=0;i<=4;i++){const s=text(track,'span',i===0?'24h ago':i===4?'Now':ticks.format(new Date(now-(4-i)*6*3600000)));s.className='tick';s.style.left=i*25+'%';}
- const start=now-86400000;
- for(const r of records){const t=dateValue(r.p.sent);const b=document.createElement('button');
- b.className='dot';b.type='button';b.style.left=Math.min(100,Math.max(0,(t-start)/86400000*100))+'%';
- const end=endLabel(r.p);b.title=r.p.event+' '+(end==='until further notice'?'Until Further Notice':end)+'\n'+locationName(r);
- b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>showDetails(r));track.append(b);}
+function render(preserve=true){if(!window.echarts){warn('The chart library did not load. Check the internet connection and JavaScript CDN.');return;}
+ const [obs,fc]=chartData();if(!obs.length&&!fc.length){warn('NOAA returned no usable observed or forecast stage data for this station.');return;}
+ const all=obs.concat(fc);const minX=Math.min(...all.map(p=>p[0])),maxX=Math.max(...all.map(p=>p[0]));const cats=categories(meta);
+ if(!preserve)zoomWindow=null;setupZoomWindow();const [yMin,yMax]=limits([obs,fc],cats);
+ if(!chart)chart=echarts.init($('chart'),null,{renderer:'canvas'});
+ const markLines=[];if(lastCutoff!=null)markLines.push({name:'Observation / forecast boundary',xAxis:lastCutoff,lineStyle:{color:'#0579ad',width:1.4,type:'dashed'},label:{formatter:'Latest observation',position:'insideEndTop',color:'#246685',fontSize:10}});
+ const marks=$('showFlood').checked?cats.map(c=>[{name:c.label+' '+c.value+' ft',yAxis:c.value,lineStyle:{color:'#8e776f',width:1},label:{formatter:c.label+' '+c.value+' ft',position:'insideStartTop',fontSize:13,...(embedded?{color:'#333',textBorderWidth:0}:{})}}]):[];
+ const pieces=[];if($('showFlood').checked){for(let i=0;i<cats.length;i++){pieces.push([{yAxis:cats[i].value,itemStyle:{color:cats[i].color,opacity:FLOOD_BAND_OPACITY}},{yAxis:i+1<cats.length?cats[i+1].value:yMax}]);}}
+ if(embedded)compactLegendFill=legendBandColor(cats,yMax,$('showFlood').checked);
+ const opt={animation:false,backgroundColor:embedded?'#002033':'#fff',
+ ...(embedded?{graphic:[compactLegendHeader(chart.getWidth())]}:{}),
+ grid:[embedded?{...COMPACT_GRID,show:true,backgroundColor:'#fff',borderWidth:0}:{left:74,right:32,top:45,bottom:150}],legend:{top:4,data:fc.length?['Observed','Forecast']:['Observed'],selectedMode:false,textStyle:{fontSize:13,...(embedded?{color:'#333',textBorderWidth:0}:{})}},tooltip:{trigger:'axis',axisPointer:{type:'cross'},formatter:xs=>xs.map(x=>x.marker+' '+x.seriesName+': '+Number(x.value[1]).toFixed(2)+' ft').join('<br>')+'<br>'+fmtTime(xs[0].value[0])},
+ xAxis:[{type:'time',...(embedded?{splitNumber:4}:{}),axisLabel:{...(embedded?{hideOverlap:true,fontSize:12,color:'#fff'}:{}),formatter:v=>new Date(v).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric'})},axisLine:{lineStyle:{color:embedded?'#fff':'#8294a5'}},axisTick:{show:true}}],yAxis:[{type:'value',name:'Tide / River Stage (ft)',nameLocation:'middle',nameGap:embedded?40:50,...(embedded?{axisLabel:{color:'#fff',fontSize:11},nameTextStyle:{color:'#fff',fontSize:16}}:{}),min:yMin,max:yMax,splitLine:{lineStyle:{color:'#d9e1e7'}}}],
+ dataZoom:[{id:'wheel',type:'inside',xAxisIndex:0,filterMode:'none',zoomOnMouseWheel:false,moveOnMouseWheel:!embedded,moveOnMouseMove:false,minValueSpan:3600000,startValue:zoomWindow[0],endValue:zoomWindow[1]},{id:'navigator',type:'slider',show:!embedded,xAxisIndex:0,filterMode:'none',bottom:embedded?20:38,height:embedded?40:58,showDataShadow:true,showDetail:true,handleSize:20,brushSelect:false,startValue:zoomWindow[0],endValue:zoomWindow[1]}],
+ toolbox:{show:!embedded,right:24,top:0,feature:{restore:{show:true},saveAsImage:{show:true,title:'Save hydrograph as PNG',pixelRatio:2}}},
+ series:[{name:'Observed',type:'line',data:obs,showSymbol:false,symbol:'circle',lineStyle:{color:'#1766b0',width:2.8},itemStyle:{color:'#1766b0'},connectNulls:false,markLine:{silent:true,symbol:'none',data:markLines.concat(marks.map(row=>row[0]))},markArea:{silent:true,data:pieces}},{name:'Forecast',type:'line',data:fc,showSymbol:false,lineStyle:{color:'#8c40a8',width:2.5},itemStyle:{color:'#8c40a8'},connectNulls:false}]};
+ chart.setOption(opt,true);
+ requestAnimationFrame(updateWatermarks);
+ chart.off('datazoom');chart.on('datazoom',()=>{const axis=chart.getModel()?.getComponent('xAxis',0)?.axis;
+ if(!axis)return;const ext=axis.scale.getExtent();if(ext.length===2&&ext.every(Number.isFinite)&&ext[1]>ext[0])zoomWindow=[...ext];requestAnimationFrame(updateWatermarks);});
+ chart.off('finished');chart.on('finished',updateWatermarks);
+ $('handoff').textContent=lastCutoff==null?'No observations available':('Last observation: '+fmtTime(lastCutoff)+(fc.length?' · First forecast: '+fmtTime(fc[0][0]):' · No forecast available'));
+ $('compactSummary').textContent='Latest: '+(lastCutoff==null?'No observations':new Date(lastCutoff).toLocaleString('en-US',{timeZone:'America/New_York',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}))+(fc.length?' | Forecast available':' | No forecast available');
+ $('seriesCount').textContent=obs.length+' observations / '+fc.length+' future forecast values';
 }
-// Only the verified issuing office code and gauge identifier are links.
-function footerLink(parent,label,href){
- const a=text(parent,'a',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;
-}
-function renderOffice(active=[]){
- const container=$('source');container.replaceChildren();
- const validOffice=x=>typeof x==='string'&&/^K[A-Z]{3}$/.test(x);
- const offices=[...new Set(active.map(r=>r.a.v?.office).filter(validOffice))];
- if(!offices.length&&/^[A-Z]{3}$/.test(point?.wfo||''))offices.push('K'+point.wfo);
- offices.forEach((code,i)=>{
-  container.append(document.createTextNode(i?', ':', '));
-  footerLink(container,code,'https://www.weather.gov/'+code.slice(1).toLowerCase()+'/');
- });
-}
-function renderGauge(){
- const container=$('pointlink');container.replaceChildren();
- if(point?.lid&&/^[A-Z0-9]{5}$/.test(point.lid)){
-  container.append(document.createTextNode(' · Gauge '));
-  footerLink(container,point.lid,'https://water.noaa.gov/gauges/'+encodeURIComponent(point.lid.toLowerCase()));
- }else if(station?.org==='USGS'&&/^US\d+$/.test(station.id)){
-  // An unmatched USGS station has no verified NOAA forecast-point URL.
-  container.append(document.createTextNode(' · Gauge '+station.id.slice(2)));
- }
-}
-function render(force){
- const now=Date.now();
- const result=feed?.ok&&analysis?M.resultFor(station,analysis,now):M.dataState(station,feed,registry,now);
- const expiredSinceCheck=Boolean(analysis&&checked&&result.state==='no-match'&&M.resultFor(station,analysis,checked).active.length);
- const key=JSON.stringify([result.state,result.unresolved,expiredSinceCheck,result.active.map(r=>r.p.id??r.p['@id']),Math.floor(now/60000)]);
- if(!force&&lastRenderKey===key)return;
- lastRenderKey=key;
- renderOffice(result.active);
- const list=$('events');list.replaceChildren();drawTrack(result.active,now);
- if(result.state==='active'){
-  for(const r of result.active){const b=document.createElement('button');b.type='button';b.className='event';
-   const onset=dateValue(r.p.onset)>now?' · begins '+time.format(new Date(r.p.onset)):'';
-   text(b,'strong',r.p.event);b.append(document.createTextNode(' · issued '+time.format(new Date(r.p.sent))+onset+' · View details'));
-   b.addEventListener('click',()=>showDetails(r));list.append(b);
-  }
-  status(result.active.length+' verified active river flood warning'+(result.active.length===1?'':'s')+(result.unresolved?' · Some alerts could not be associated.':''));
- }else if(result.state==='unavailable'){
-  status('Live NWS alert data unavailable. Current warning status unknown.');
- }else if(result.state==='unmapped'){
-  status(station?.mapping==='not_found'?'No official NOAA forecast-point link returned for this USGS gauge. Warning status not established.':'Gauge forecast-point identity unavailable. Warning status unknown.');
- }else if(expiredSinceCheck){
-  status('Previous NWS message expired; awaiting updated warning status. Check NWS.');
- }else if(result.state==='uncertain'){
-  status('No verified matching warning; one or more relevant messages could not be associated. Check NWS.');
- }else{
-  status('No matching active river flood warning returned. Not an all-clear.');
- }
- if(detailKey){const r=result.active.find(x=>x.key===detailKey);if(!r)hideDetails();else if(force)showDetails(r);}
- $('checked').textContent=result.state==='unavailable'?(lastSuccess?'Last successful retrieval: '+stamp(lastSuccess):'No successful live retrieval'):(checked?'Checked '+stamp(checked):'');
-}
-async function fetchJSON(url){
- const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
- try{const response=await fetch(url,{signal:controller.signal,cache:'no-store',headers:{Accept:'application/geo+json, application/json'}});
-  if(!response.ok)throw Error('HTTP '+response.status);return await response.json();
- }finally{clearTimeout(timer);}
-}
-async function fetchActive(){
- let next=M.FEED,features=[],visited=new Set();
- for(let page=0;next&&page<25;page++){
-  const url=new URL(next);
-  if(url.origin!=='https://api.weather.gov'||!/^\/alerts(?:\/active)?$/.test(url.pathname)||visited.has(url.href))throw Error('Invalid pagination');
-  visited.add(url.href);const data=await fetchJSON(url.href);
-  if(data.type!=='FeatureCollection'||!Array.isArray(data.features)||data.error)throw Error('Invalid NWS response');
-  if(data.features.some(f=>f?.type!=='Feature'||!f.properties||typeof f.properties.event!=='string'||typeof f.properties.status!=='string'))throw Error('Invalid alert record');
-  features.push(...data.features);next=data.pagination?.next||null;
- }
- if(next)throw Error('Incomplete alert pagination');
- return {ok:true,features};
-}
-async function load(){
- if(refreshing||!station)return;
- refreshing=true;
- try{
-  const next=await fetchActive();
-  // Validate/associate before committing a successful retrieval.
-  analysis=M.inspectFeed(next.features,registry,Date.now());
-  feed=next;checked=Date.now();lastSuccess=checked;
- }catch(e){feed={ok:false};analysis=null;checked=null;hideDetails();}
- finally{refreshing=false;render(true);}
-}
-async function init(){
- clock();setInterval(clock,1000);drawTrack([],Date.now());
- if(q.get('demo')==='1'){status('Demonstration mode — no live warnings shown.');return;}
- const requested=q.get('gauge');
- if(!requested){status('Gauge ID required. Select a river gauge in Experience Builder.');return;}
- try{registry=await fetchJSON(new URL('gauge-registry.json',location.href).href);
-  if(registry.schema!==1||!Array.isArray(registry.stations)||!Array.isArray(registry.points))throw Error('Invalid registry');
-  station=M.resolveGauge(requested,registry);
-  if(!station){status('Gauge ID not in the verified registry. Warning status unknown.');return;}
-  point=station.lid?registry.points.find(p=>p.lid===station.lid):null;
-  // Prefer official NWPS name for NOAA: the feature layer contains truncated and duplicate labels.
-  $('title').textContent=(station.org==='NOAA'&&point?'NOAA · '+point.name:station.name)+' · Impact History';
-  renderOffice();renderGauge();
-  if(station.mapping!=='verified'){feed={ok:true,features:[]};render(true);return;}
-  await load();setInterval(load,60000);
- }catch(e){status('Gauge registry unavailable. Current warning status unknown.');}
-}
-init();
-})();
+async function reload(){const token=++retrieval;clearWarn();$('loaded').textContent='Requesting live NOAA data…';
+ if(!valid){warn('Invalid station ID; expected 5–8 letters/digits.');return;}
+ try{const [m,o,f]=await Promise.all([fetchJson(url),fetchJson(url+'/stageflow/observed'),fetchJson(url+'/stageflow/forecast').catch(e=>{console.warn('NOAA forecast unavailable:',e);return null;})]);if(token!==retrieval)return;meta=m;observed=o;predicted=f;
+ $('title').textContent=m.name||'NOAA gauge '+id;$('subtitle').textContent='NOAA '+id+' · National Water Prediction Service';$('stationName').textContent=m.name||'Gauge '+id;
+ $('stationInfo').textContent='NWSLI '+id+' · NOAA official forecast data (if provided) · Independent chart rendering · Datum/units require station verification';
+ $('loaded').textContent='Retrieved '+fmtTime(Date.now());render(true);
+ }catch(e){warn('Cannot load verified NOAA gauge data: '+e.message+'. Use the official NOAA link for current conditions.');$('loaded').textContent='Live NOAA data unavailable';}}
+for(const b of document.querySelectorAll('[data-zoom]'))b.addEventListener('click',()=>{const limits=bounds();if(!limits||!chart)return;
+ const [low,high]=limits;const value=b.dataset.zoom;
+ if(value==='all'){setTimeWindow(low,high);return;}
+ const duration=Number(value)*864e5;if(!Number.isFinite(duration)||duration<=0)return;
+ // Anchor presets at latest observed value when a forecast exists; show observations and the nearby forecast.
+ const center=lastCutoff??high;setTimeWindow(center-duration/2,center+duration/2);
+});
+$('scaleFlood').addEventListener('change',()=>render(true));$('showFlood').addEventListener('change',()=>render(true));$('refresh').addEventListener('click',reload);
+$('print').addEventListener('click',()=>window.print());$('downloadCSV').addEventListener('click',()=>{if(!fullObs.length&&!fullForecast.length)return;let rows=[['type','timestamp_utc','stage_ft'],...fullObs.map(p=>['observed',new Date(p[0]).toISOString(),p[1]]),...fullForecast.map(p=>['forecast',new Date(p[0]).toISOString(),p[1]])];let blob=new Blob([rows.map(r=>r.join(',')).join('\r\n')],{type:'text/csv'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=id+'_hydrograph.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);});
+setInterval(()=>{if($('autoRefresh').checked&&!document.hidden)reload();},300000);window.addEventListener('resize',resizeChart);
+if(embedded&&window.ResizeObserver){const observer=new ResizeObserver(resizeChart);observer.observe($('chart'));}
+reload();
