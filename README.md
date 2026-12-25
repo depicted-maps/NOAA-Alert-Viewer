@@ -169,3 +169,8 @@ CSS rules for the new heading and separator.
 The local browser executable was unavailable, so a rendered browser check,
 live NWS response check and actual Experience Builder iframe layout test remain
 to be performed after deployment. No live alert data is embedded in this package.
+
+
+## Version 1.5.2
+
+Dark mode defaults to navy with white text; use `?theme=light` for light mode. Decorative warning triangles removed; alert outlines and compact double rules retained. Live embed rendering remains to be verified.
