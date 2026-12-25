@@ -1,12 +1,45 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>River Gauge Impact History</title><style>
-*{box-sizing:border-box}body{margin:0;background:#002033;color:#fff;font:12px system-ui,sans-serif}main{padding:6px 12px;text-align:center}h1{font-size:14px;margin:3px 0 8px}#track{position:relative;margin:0 20px;height:30px;border-top:1px solid white;margin-top:12px}.tick{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}.dot{position:absolute;top:-5px;transform:translateX(-50%);width:10px;height:10px;border:0;border-radius:50%;background:white;cursor:pointer;padding:0}.dot:focus-visible{outline:2px solid white;outline-offset:4px}#tip{position:absolute;z-index:2;background:#002033;color:white;border:1px solid white;padding:8px;text-align:left;max-width:min(340px,95vw);white-space:pre-wrap;box-shadow:0 3px 8px #0008;left:50%;transform:translateX(-50%);top:4px}#status,footer{font-size:10px;margin:2px}a{color:white} </style></head><body><main><div id="clock"></div><h1 id="title"></h1><div id="track"></div><div id="tip" role="status" hidden></div><div id="status"></div><footer>Source: NOAA / National Weather Service</footer></main><script>
-'use strict';
-const q=new URLSearchParams(location.search), zone='America/New_York', demo=q.get('demo')==='1', gauge=q.get('gauge')||'[Gauge ID]', name=q.get('name')||'Pawcatuck River near Westerly';
-const $=id=>document.getElementById(id); $('title').textContent=`NOAA ${gauge}, ${name}, Impact History`;
-const dateFmt=new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'long',month:'long',day:'numeric',year:'numeric'}), timeFmt=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit',timeZoneName:'short'}), partsFmt=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-function clock(){const now=new Date();$('clock').textContent=dateFmt.format(now)+' · '+timeFmt.format(now)}clock();setInterval(clock,1000);
-function hour(t){const p=Object.fromEntries(partsFmt.formatToParts(t).map(x=>[x.type,x.value]));return +p.hour+(+p.minute)/60+(+p.second)/3600}
-function render(events){const track=$('track');track.replaceChildren();['12 AM','6 AM','12 PM','6 PM','12 AM'].forEach((label,i)=>{const s=document.createElement('span');s.className='tick';s.style.left=i*25+'%';s.textContent=label;track.append(s)});events.forEach(e=>{const b=document.createElement('button');b.className='dot';b.style.left=e.hour/24*100+'%';b.setAttribute('aria-label',e.text);const show=()=>{$('tip').textContent=e.text;$('tip').hidden=false};const hide=()=>{$('tip').hidden=true};b.addEventListener('pointerenter',show);b.addEventListener('pointerleave',hide);b.addEventListener('focus',show);b.addEventListener('blur',hide);b.addEventListener('click',show);b.addEventListener('keydown',x=>{if(x.key==='Escape')hide()});track.append(b)})}
-async function load(){if(demo){render([{hour:2,text:'Flood Warning Until 11 PM ET\nCertainty: Observed · Threat: Severe · Urgency: Immediate'},{hour:8,text:'Impacts\nIllustrative potential flooding along low-lying roads.'}]);$('status').textContent='Demonstration only — not live conditions';return}if(!q.get('gauge')){render([]);$('status').textContent='Gauge ID required for live alerts.';return}try{const r=await fetch('https://api.weather.gov/alerts/active?event=Flood%20Warning');if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();const today=dateFmt.format(new Date());const events=[];for(const f of data.features||[]){const p=f.properties||{};const ids=p.parameters?.NWSLI||[];if(!ids.some(id=>String(id).toUpperCase()===gauge.toUpperCase()))continue;const t=new Date(p.sent);if(!Number.isFinite(+t)||dateFmt.format(t)!==today)continue;const end=p.ends?new Date(p.ends):null;const impact=(p.description||'').match(/(?:^|\n)\s*\*?\s*IMPACTS?\s*\.\.\.([\s\S]*?)(?=\n\s*\*\s*[A-Z ]+\.\.\.|$)/i)?.[1]?.trim();events.push({hour:hour(t),text:[end&&Number.isFinite(+end)?`${p.event} Until ${dateFmt.format(end)} · ${timeFmt.format(end)}`:p.event,`Certainty: ${p.certainty||'Unknown'} · Threat: ${p.severity||'Unknown'} · Urgency: ${p.urgency||'Unknown'}`,impact?'Impacts: '+impact:''].filter(Boolean).join('\n')})}render(events);$('status').textContent=events.length?'Active warnings issued today; not a complete historical archive.':'No matching active warnings issued today; historical events not available.'}catch(e){$('status').textContent='Live alert data unavailable; absence of markers does not indicate safety.'}}
-render([]);load();setInterval(load,60000);document.addEventListener('pointerdown',e=>{if(!e.target.closest('.dot'))$('tip').hidden=true});
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>River Gauge Impact History</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;background:#002033;color:white;font:12px system-ui,sans-serif}
+body{margin:0}
+main{padding:5px 12px;text-align:center;max-width:920px;margin:auto}
+#clock,footer,#status,#checked{font-size:10px;line-height:1.4}
+h1{font-size:13px;margin:3px 0 5px;line-height:1.35}
+#track{position:relative;margin:15px 20px 2px;height:26px;border-top:1px solid #fff}
+.tick{position:absolute;top:6px;transform:translateX(-50%);white-space:nowrap;font-size:9px;color:#ddd}
+.dot{position:absolute;top:-6px;transform:translateX(-50%);width:12px;height:12px;border:1px solid #002033;border-radius:50%;background:#00ff00;cursor:pointer;padding:0}
+.dot:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}
+#events{display:flex;flex-direction:column;align-items:center;gap:3px}
+.event{font:inherit;background:transparent;color:#fff;border:3px solid #00ff00;border-radius:3px;padding:3px 7px;text-align:left;cursor:pointer;width:100%;max-width:480px}
+.event strong{color:#79ff79}
+#details{background:#002033;color:white;border:1px solid #8eb5c3;border-radius:3px;padding:7px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;margin:5px 0}
+#details p{margin:4px 0}#close{float:right;background:transparent;border:1px solid #8eb5c3;color:white;cursor:pointer;border-radius:3px}
+#status{margin:4px 0 0;font-weight:600}#checked{color:#b0c8d2}
+a{color:#82e8e8;text-underline-offset:2px}footer{margin-top:2px}
+[hidden]{display:none!important}
+</style>
+<script src="matcher.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <div id="clock"></div>
+  <h1 id="title">River Gauge Impact History</h1>
+  <div id="track" aria-label="Rolling 24-hour timeline of currently active river flood warning messages"></div>
+  <div id="events" aria-label="Active river flood warnings"></div>
+  <section id="details" hidden aria-label="Official warning details">
+    <button type="button" id="close" aria-label="Close warning details">×</button>
+    <div id="detail-content"></div>
+  </section>
+  <div id="status" role="status" aria-live="polite">Checking NOAA data…</div>
+  <div id="checked"></div>
+  <footer>Source: <a id="source" href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">NOAA / National Weather Service</a><span id="pointlink"></span></footer>
+</main>
+</body>
+</html>
