@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NOAA Alert Viewer</title>
+<title>NOAA Alert Viewer v1.6.0</title>
 <style>
 /* Cards remain transparent. Dark embed canvas matches FloodAware navy. */
 :root{
@@ -90,6 +90,17 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
 :root[data-theme="dark"] nav button{color:#fff;font-weight:700}
 :root[data-theme="dark"] .message{color:#fff;font-size:14px}
 :root[data-theme="dark"] #watershed,:root[data-theme="dark"] #updated{color:#fff}
+/* v1.6.0: compact, accessible hazard title bands. */
+#alerts article h2{background:var(--hazard-color,var(--line));color:var(--hazard-ink,#000);margin:-7px -8px 6px;padding:5px 8px;text-align:center;font-size:16px;display:block}
+#alerts article{overflow:hidden}
+#alerts .meta,#alerts .time,#alerts .area,#alerts summary,#secondary .time,#secondary .meta,#secondary summary{color:var(--text)}
+#alerts .time,#alerts .meta,#alerts .area{font-size:13px}
+#alerts .river{font-size:15px;font-weight:750;margin:5px 0 2px}
+.age-divider{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text);margin:5px 0;white-space:normal;text-align:center}
+.age-divider:before,.age-divider:after{content:"";height:1px;background:currentColor;flex:1}
+summary{min-height:28px;padding:3px 0}
+@media(max-width:450px){nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}nav button{min-height:44px}#alerts article h2{margin:-7px -8px 6px}}
+@media(max-width:300px){#alerts article h2{margin:-6px -6px 6px}}
 </style>
 </head>
 <body>
@@ -102,7 +113,7 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
 <button data-tab="flood" class="warning-title" aria-pressed="true"><span>Flood Warning (RI ONLY)</span></button>
 <button data-tab="reports" aria-pressed="false">Reports (E. CT, RI)</button>
 <button data-tab="observations" aria-pressed="false">Observations (E. CT, RI)</button>
-<button data-tab="alerts" class="warning-title" aria-pressed="false"><span>All Alerts</span></button>
+<button data-tab="alerts" class="warning-title" aria-pressed="false"><span>All Alerts (E. CT, RI)</span></button>
 </nav>
 <p id="scope"></p>
 <p id="status" role="status" aria-live="polite"></p>
@@ -133,7 +144,7 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
   document.documentElement?.setAttribute("data-theme",query.get("theme")==="light"?"light":"dark");
   const selected = query.get("alert");
   const selectionMode = query.has("alert");
-  const clock = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
+  const clock = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
   const lastClock = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
 
   const superseded=new Map();
@@ -413,7 +424,7 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
       for(const v of [ref["@id"],ref.identifier])try{return [{id:alertURL(v),sent:text(ref.sent)}]}catch{}
       return [];
     });
-    return {refs,vtec:parseVtec(p.parameters?.VTEC),hvtec:Array.isArray(p.parameters?.HVTEC)?p.parameters.HVTEC:[],id:link,link,type:text(p.event)||"NWS alert",office:text(p.senderName),sent:text(p.sent),expires:text(p.expires),ends:text(p.ends),onset:text(p.onset),severity:text(p.severity),urgency:text(p.urgency),certainty:text(p.certainty),area:text(p.areaDesc),headline:text(p.headline),description:text(p.description),instruction:text(p.instruction),messageType:text(p.messageType),alertStatus:text(p.status),error:""};
+    return {refs,vtec:parseVtec(p.parameters?.VTEC),hvtec:Array.isArray(p.parameters?.HVTEC)?p.parameters.HVTEC:[],id:link,link,type:text(p.event)||"NWS alert",office:text(p.senderName),sent:text(p.sent),effective:text(p.effective),expires:text(p.expires),ends:text(p.ends),onset:text(p.onset),severity:text(p.severity),urgency:text(p.urgency),certainty:text(p.certainty),area:text(p.areaDesc),headline:text(p.headline),description:text(p.description),instruction:text(p.instruction),messageType:text(p.messageType),alertStatus:text(p.status),error:""};
   }
   function featureRecord(f){
     const p=f?.properties;
@@ -446,7 +457,7 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
     }catch(e){return {...record,error:"Full NWS details unavailable. "+(e.name==="AbortError"?"Request timed out.":"Please retry or consult the NWS source.")}}
   }
   function stateRank(r){const codes=stateCodes(r);return codes.has("RI")?0:codes.has("CT")?1:2}
-  function sortRecords(a,b){return stateRank(a)-stateRank(b)||(date(b.sent)??-Infinity)-(date(a.sent)??-Infinity)}
+  function sortRecords(a,b){return (date(b.sent)??-Infinity)-(date(a.sent)??-Infinity)||stateRank(a)-stateRank(b)}
   function renderArea(article,r){
     if(!r.area){add(article,"p","Affected areas not supplied by NWS.","notice");return}
     const parts=r.area.split(";").map(x=>x.trim()).filter(Boolean);
@@ -461,34 +472,41 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
       add(article,"div",name,"area area-state");add(article,"p",items.join("; "),"area");
     }
   }
+  function contrastInk(hex){if(!/^#[0-9a-f]{6}$/i.test(hex))return "#000";const rgb=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);const l=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];return l>.179?"#000000":"#FFFFFF"}
+  function bulletField(value,key){const m=String(value||"").match(new RegExp("(?:^|\\n)\\s*\\*?\\s*"+key+"\\.\\.\\.([\\s\\S]*?)(?=\\n\\s*(?:\\*|[A-Z ]{3,}\\.\\.\\.|&&|\\$\\$)|$)","i"));return m?m[1].replace(/\s+/g," ").trim():""}
+  function ageGrouper(parent){let previous;const now=Date.now();return t=>{const label=t===null||!Number.isFinite(t)?"Time Unavailable":t>now?"Future Timestamp":now-t<=10800000?"Within the Past 3 Hours":"More Than 3 Hours Ago";if(label!==previous){parent.append(el("div",label,"age-divider"));previous=label}}}
   function draw(records,emptyMessage){
-    const open=new Set([...list.querySelectorAll("article")].filter(a=>a.querySelector("details")?.open).map(a=>a.dataset.id));
+    const open=new Set([...list.querySelectorAll("article[data-tab=\""+tab+"\"]")].filter(a=>a.querySelector("details")?.open).map(a=>a.dataset.id));
     list.replaceChildren();
     if(!records.length){list.append(el("p",emptyMessage||"No alert records returned by this feed.","empty"));return}
+    const group=ageGrouper(list);
     for(const r of [...records].sort(sortRecords)){
-      const article=el("article");article.dataset.id=r.id;article.dataset.severity=r.severity||"Unknown";article.dataset.category=category(r.type);
-      if(Object.hasOwn(ALERT_COLORS,r.type))article.style.setProperty("--hazard-color",ALERT_COLORS[r.type]);
+      group(date(r.sent));
+      const article=el("article");article.dataset.id=r.id;article.dataset.tab=tab;article.dataset.severity=r.severity||"Unknown";article.dataset.category=category(r.type);
+      if(Object.hasOwn(ALERT_COLORS,r.type)){const c=ALERT_COLORS[r.type];article.style.setProperty("--hazard-color",c);article.style.setProperty("--hazard-ink",contrastInk(c));}
       const ended=date(r.ends),expires=date(r.expires),expired=(expires!==null&&expires<=Date.now())||(ended!==null&&ended<=Date.now());
       article.dataset.expired=String(expired);
       const title=el("h2",r.type);
       if(category(r.type)==="Warning"){title.className="warning-title";title.replaceChildren(el("span",r.type))}
       article.append(title);
+      if(r.office)add(article,"div",r.office,"meta");
+      add(article,"p",fmt(r.sent)||"Issuance time unavailable","time");
+      const where=bulletField(r.description,"WHERE"), when=bulletField(r.description,"WHEN");
+      if(where)add(article,"p",where,"river");
+      renderArea(article,r);
+      if(when)add(article,"p",when,"area");
+      else {const start=fmt(r.onset)||fmt(r.effective);if(start)add(article,"p","Effective: "+start,"time");if(fmt(r.ends))add(article,"p","Event ends: "+fmt(r.ends),"time");}
       if(expired)add(article,"div","Time limit passed — check for an updated alert.","flag");
       if(r.messageType==="Cancel")add(article,"div","Cancellation message — check for updates.","flag");
       if(r.alertStatus && r.alertStatus!=="Actual")add(article,"div","NWS message status: "+r.alertStatus,"flag");
-      if(r.office)add(article,"div",r.office,"meta");
-      renderArea(article,r);
-      add(article,"p",[fmt(r.sent)?"Issued "+fmt(r.sent):"",fmt(r.expires)?"Expires "+fmt(r.expires):""].filter(Boolean).join(" · "),"time");
-      if(date(r.onset)!==null&&date(r.onset)>Date.now())add(article,"p","Starts "+fmt(r.onset),"time");
-      if(ended!==null&&ended!==expires)add(article,"p","Event ends "+fmt(r.ends),"time");
-      if(r.description)add(article,"p",r.description,"message");
-      else if(r.headline)add(article,"p",r.headline,"message");
-      else add(article,"p","No separate description was provided by NWS.","meta");
-      if(r.instruction){add(article,"div","Protective Actions","detail-title");add(article,"p",r.instruction,"message")}
-      else add(article,"p","No separate instruction text was supplied by NWS.","meta");
-      if(r.error)add(article,"p",r.error,"notice");
-      const details=el("details");details.open=open.has(r.id)||selectionMode;
+      const details=el("details");details.open=tab==="flood"||selectionMode||open.has(r.id);
       details.append(el("summary","View Details"));
+      if(r.description)add(details,"p",r.description,"message");
+      else if(r.headline)add(details,"p",r.headline,"message");
+      else add(details,"p","No separate description was provided by NWS.","meta");
+      if(r.instruction){add(details,"div","Protective Actions","detail-title");add(details,"p",r.instruction,"message")}
+      if(r.error)add(details,"p",r.error,"notice");
+      if(fmt(r.expires))add(details,"p","Message expires: "+fmt(r.expires),"time");
       if(r.headline&&r.description)add(details,"p",r.headline,"message");
       if(r.certainty)add(details,"p","Certainty: "+r.certainty,"meta");
       if(r.area)add(details,"p","NWS affected areas: "+r.area,"meta");
@@ -557,7 +575,9 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
       const p=f.properties;unique.set([p.lsr_validtime,p.descript,p.loc_desc,p.magnitude,p.remarks].join("|"),p)}
     const wrap=el("div",null,"sources");
     if(!unique.size)wrap.append(el("p","No local storm reports returned in the watershed in the last "+hours+" hours. This does not establish that no damage occurred.","empty"));
+    const group=ageGrouper(wrap);
     for(const p of [...unique.values()].sort((a,b)=>b.lsr_validtime-a.lsr_validtime)){
+      group(p.lsr_validtime);
       const a=block(text(p.descript)||"Storm report");
       add(a,"p",[p.loc_desc,p.state].filter(Boolean).join(", "),"area");add(a,"p",stamp(p.lsr_validtime)+" · "+(p.wfo||"NWS"),"time");
       const magnitude=String(p.magnitude??"").trim();if(magnitude)add(a,"p",magnitude+" "+text(p.units)+" · as reported","metric");
@@ -589,7 +609,7 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
     const rawGust=!gust&&p.provider==="ASOS"&&metar?Math.round(Number(metar[1])*1.150779)+" mph":null;
     const metrics=[wind?"Wind "+wind:"",gust?"Gust "+gust:rawGust?"Gust "+rawGust+" (METAR)":"",quantity(p.precipitationLastHour,"precip")!==null?"1h precip "+quantity(p.precipitationLastHour,"precip"):"",quantity(p.precipitationLast3Hours,"precip")!==null?"3h precip "+quantity(p.precipitationLast3Hours,"precip"):"",quantity(p.precipitationLast6Hours,"precip")!==null?"6h precip "+quantity(p.precipitationLast6Hours,"precip"):""].filter(Boolean);
     if(metrics.length)add(a,"p",metrics.join(" · "),"metric");else add(a,"p","No wind or precipitation values reported in latest record.","meta");
-    sourceLink(a,"NWS observation data",url);return a;
+    sourceLink(a,"NWS observation data",url);a.dataset.timestamp=String(date(p.timestamp));return a;
   }
   async function pns(office){
     const url="https://api.weather.gov/products/types/PNS/locations/"+office;
@@ -598,8 +618,10 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
     const recent=d["@graph"].filter(p=>date(p.issuanceTime)!==null&&date(p.issuanceTime)>=Date.now()-72*3600000).sort((a,b)=>date(b.issuanceTime)-date(a.issuanceTime));
     add(a,"p","Office-wide, not watershed-filtered. May include measured and estimated snow, rainfall, wind and other information.","meta");
     if(!recent.length)add(a,"p","No statements returned for the last 72 hours.","meta");
+    const group=ageGrouper(a);
     for(const p of recent){
       const u=new URL(p["@id"]);if(u.origin!=="https://api.weather.gov"||!/^\/products\/[a-f0-9-]+$/i.test(u.pathname))continue;
+      group(date(p.issuanceTime));
       const d=el("details"),s=el("summary","Issued "+fmt(p.issuanceTime));d.append(s);let fetched=false;
       d.addEventListener("toggle",async()=>{if(!d.open||fetched)return;fetched=true;const msg=el("p","Loading official statement…","message");d.append(msg);try{const r=await json(u.href);if(!text(r.productText))throw Error("No product text");msg.textContent=r.productText}catch{msg.textContent="Statement text unavailable. Close and reopen to retry.";fetched=false;msg.remove();add(d,"p","Statement retrieval failed; use source link.","notice")}});
       sourceLink(d,"Official statement",u.href);a.append(d)
@@ -612,11 +634,13 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
   async function observations(){
     const wrap=el("div",null,"sources");let problems=0;
     const intro=el("p","Latest station observations · Selected stations within the Wood-Pawcatuck Watershed. Missing values are not zero. Accumulation periods may overlap.","meta");wrap.append(intro);
+    const timed=[], unavailable=[];
     // Small batches to limit simultaneous public API requests.
     for(let i=0;i<STATIONS.length;i+=4){
       const batch=STATIONS.slice(i,i+4);const settled=await Promise.allSettled(batch.map(station));
-      settled.forEach((r,j)=>{if(r.status==="fulfilled")wrap.append(r.value);else{problems++;const a=block(batch[j][1]);add(a,"p","Latest observation unavailable.","notice");wrap.append(a)}})
+      settled.forEach((r,j)=>{if(r.status==="fulfilled")timed.push(r.value);else{problems++;const a=block(batch[j][1]);add(a,"p","Latest observation unavailable.","notice");unavailable.push(a)}})
     }
+    const group=ageGrouper(wrap);for(const a of timed.sort((a,b)=>Number(b.dataset.timestamp)-Number(a.dataset.timestamp))){group(Number(a.dataset.timestamp));wrap.append(a)}for(const a of unavailable)wrap.append(a);
     const grid=block("Precipitation");
     const rain=el("div",null,"precip-row");add(rain,"div","Rainfall");
     sourceLink(rain,"View Details","https://mapservices.weather.noaa.gov/raster/rest/services/obs/mrms_qpe/ImageServer").setAttribute("aria-label","View rainfall details from NOAA MRMS");grid.append(rain);
