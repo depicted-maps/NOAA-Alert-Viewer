@@ -1,0 +1,89 @@
+{
+  "snapshot": {
+    "retrievedUtc": "2026-12-25T19:58:56.143830+00:00",
+    "url": "https://api.weather.gov/alerts/active?area=CT,MA,RI,NH,ME,VT,NY,NJ&event=Flood%20Warning",
+    "features": 62,
+    "pagination": null
+  },
+  "counts": {
+    "NOAA no-match": 127,
+    "NOAA active": 18,
+    "USGS no-match": 92,
+    "USGS unmapped": 135,
+    "USGS active": 16
+  },
+  "assertions": 3251,
+  "unresolvedOutsideInventory": [
+    {
+      "where": "Piscataquis River above Dover-Foxcroft.",
+      "scope": {
+        "office": "CAR",
+        "states": [
+          "ME"
+        ]
+      },
+      "reason": "unrecognized forecast point"
+    },
+    {
+      "where": "Wanaque River at Wanaque Dam.",
+      "scope": {
+        "office": "PHI",
+        "states": [
+          "NJ"
+        ]
+      },
+      "reason": "unrecognized forecast point"
+    },
+    {
+      "where": "Bouquet River at Willsboro.",
+      "scope": {
+        "office": "BTV",
+        "states": [
+          "NY"
+        ]
+      },
+      "reason": "unrecognized forecast point"
+    },
+    {
+      "where": "Mettawee River at Granville.",
+      "scope": {
+        "office": "ALY",
+        "states": [
+          "NY"
+        ]
+      },
+      "reason": "unrecognized forecast point"
+    },
+    {
+      "where": "Rockaway River at Boonton Below Resvr.",
+      "scope": {
+        "office": "PHI",
+        "states": [
+          "NJ"
+        ]
+      },
+      "reason": "unrecognized forecast point"
+    },
+    {
+      "where": "Passaic River above Singac.",
+      "scope": {
+        "office": "PHI",
+        "states": [
+          "NJ"
+        ]
+      },
+      "reason": "unrecognized forecast point"
+    },
+    {
+      "where": "Pequannock River below Macopin Dam.",
+      "scope": {
+        "office": "PHI",
+        "states": [
+          "NJ"
+        ]
+      },
+      "reason": "unrecognized forecast point"
+    }
+  ],
+  "verifiedForecastPointsWithWarnings": 18
+}

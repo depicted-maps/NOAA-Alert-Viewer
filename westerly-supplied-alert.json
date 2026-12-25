@@ -1,0 +1,118 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "@vocab": "https://api.weather.gov/ontology#"
+        }
+    ],
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.4a5030148c346b49c1dce642ff44e4193db214a2.002.1",
+    "type": "Feature",
+    "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [
+                    -71.89,
+                    41.34
+                ],
+                [
+                    -71.88,
+                    41.44
+                ],
+                [
+                    -71.77,
+                    41.46
+                ],
+                [
+                    -71.74,
+                    41.35
+                ],
+                [
+                    -71.89,
+                    41.34
+                ]
+            ]
+        ]
+    },
+    "properties": {
+        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.4a5030148c346b49c1dce642ff44e4193db214a2.002.1",
+        "@type": "wx:Alert",
+        "id": "urn:oid:2.49.0.1.840.0.4a5030148c346b49c1dce642ff44e4193db214a2.002.1",
+        "areaDesc": "New London, CT; Washington, RI",
+        "geocode": {
+            "SAME": [
+                "009011",
+                "044009"
+            ],
+            "UGC": [
+                "CTC011",
+                "RIC009"
+            ]
+        },
+        "affectedZones": [
+            "https://api.weather.gov/zones/county/CTC011",
+            "https://api.weather.gov/zones/county/RIC009"
+        ],
+        "references": [],
+        "sent": "2026-12-25T11:24:00-05:00",
+        "effective": "2026-12-25T11:24:00-05:00",
+        "onset": "2026-12-25T11:24:00-05:00",
+        "expires": "2026-12-26T02:00:00-05:00",
+        "ends": null,
+        "status": "Actual",
+        "messageType": "Alert",
+        "category": "Met",
+        "severity": "Severe",
+        "certainty": "Observed",
+        "urgency": "Immediate",
+        "event": "Flood Warning",
+        "sender": "w-nws.webmaster@noaa.gov",
+        "senderName": "NWS Boston/Norton MA",
+        "headline": "Flood Warning issued December 25 at 11:24AM EST by NWS Boston/Norton MA",
+        "description": "...The Flood Warning continues for the following rivers in Rhode\nIsland...Connecticut...\n\nPawcatuck River At Wood River Junction affecting Washington County.\n\nPawcatuck River At Westerly affecting Washington and New London\nCounties.\n\nFor the Pawcatuck River...including Wood River Junction, Westerly...\nModerate flooding is forecast.\n\n* WHAT...Minor flooding is occurring and moderate flooding is\nforecast.\n\n* WHERE...Pawcatuck River at Westerly.\n\n* WHEN...Until further notice.\n\n* IMPACTS...At 9.0 feet, Lowland flooding is anticipated from\nHopkinton downriver through Westerly, Stonington and New\nStonington. Lowest lying homes along Hiscox Road in Westerly are\ninundated by floodwaters. Along Route 3, flooding occurs at homes\nin French Village in Hopkinton. Follow the advice of local\nofficials, and evacuate if asked to do so. Floodwaters may inundate\nRoute 49 by the North Stonington and Stonington town line.\n\n* ADDITIONAL DETAILS...\n- At 11:00 AM EST Friday the stage was 8.6 feet.\n- Recent Activity...The maximum river stage in the 24 hours ending\nat 11:00 AM EST Friday was 8.6 feet.\n- Forecast...The river is expected to rise to a crest of 9.3 feet\njust after midnight tonight.\n- Flood stage is 7.0 feet.\n- http://www.weather.gov/safety/flood",
+        "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nStay tuned to further developments by listening to your local radio,\ntelevision, or NOAA Weather Radio for further information.\n\nEven 6 inches of fast-moving flood water can knock you off your feet\nand a depth of 2 feet will float your car. Never try to walk, swim,\nor drive through such swift water. If you come upon flood waters,\nstop, turn around and go another way.\n\nAdditional information is available at www.weather.gov.\n\nThe next statement will be issued late tonight at 200 AM EST.",
+        "response": "Avoid",
+        "note": null,
+        "parameters": {
+            "AWIPSidentifier": [
+                "FLSBOX"
+            ],
+            "WMOidentifier": [
+                "WGUS81 KBOX 251624"
+            ],
+            "NWSheadline": [
+                "FLOOD WARNING REMAINS IN EFFECT UNTIL FURTHER NOTICE"
+            ],
+            "BLOCKCHANNEL": [
+                "EAS",
+                "NWEM",
+                "CMAS"
+            ],
+            "EAS-ORG": [
+                "WXR"
+            ],
+            "VTEC": [
+                "/O.CON.KBOX.FL.W.0022.000000T0000Z-000000T0000Z/"
+            ],
+            "expiredReferences": [
+                "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.dc655bb86a59a378949216c24df92a494ca179ed.003.1,2026-12-24T22:16:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e7980cd7b928b30aca0c14710b6ca5123726783d.001.1,2026-12-24T11:46:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.26abd0a4b536c6e0df396b6170e20b7792a413a9.003.1,2026-12-24T00:53:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1dd6df548c5618871a80e33243d9a600b9fa8fbf.001.1,2026-12-23T12:33:00-05:00"
+            ]
+        },
+        "scope": "Public",
+        "code": "IPAWSv1.0",
+        "language": "en-US",
+        "web": "http://www.weather.gov",
+        "eventCode": {
+            "SAME": [
+                "FLS"
+            ],
+            "NationalWeatherService": [
+                "FLW"
+            ]
+        },
+        "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.405c67075bad30e5f50eecd3eb10e70294a43f60.002.1",
+        "replacedAt": "2026-12-25T14:45:00-05:00"
+    }
+}
