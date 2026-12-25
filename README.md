@@ -1,58 +1,74 @@
-# NOAA Alert Viewer v1.4.1
-For the Wood–Pawcatuck Flood Aware page in ArcGIS Experience Builder.
+# NOAA Alert Viewer v1.5.1
+For the Wood-Pawcatuck Watershed FloodAware page in ArcGIS Experience Builder.
 
 ## Deploy to GitHub Pages
-Extract the archive. Upload the five files (including this updated README) to the
-root of the existing public GitHub repository NOAA-Alert-Viewer, replacing the
-previous files. Commit the changes to the Pages publishing branch (usually main).
-The existing embed address stays the same:
-https://depicted-maps.github.io/NOAA-Alert-Viewer/
-Verify the Pages build in Actions, then reload the published viewer. No new
-Experience Builder embed URL, keys, server-side processing, or npm installation
-is required. This archive does not change the ArcGIS Web Scene, its symbology,
-or its gauge layers.
+Extract the archive. Upload all five files to the root of the existing
+NOAA-Alert-Viewer repository, replacing the prior versions, and commit to the
+Pages publishing branch (usually main). Confirm the Pages build and reload
+the viewer. The existing dark-mode address is unchanged:
+https://depicted-maps.github.io/NOAA-Alert-Viewer/?theme=dark
 
-## Version 1.4.1 — visual refinement
-- The page canvas, alert cards, titles, Reports and Observations cards have
-  transparent backgrounds. No navy page or card fill remains.
-- Every flood alert has a continuous, fully opaque, exactly 3 CSS-pixel
-  outline on all four sides in its published NWS RGB color. No black halo,
-  shadow, colored fill, or title band. The alert name uses readable neutral
-  lettering; the official color is reserved for the outline.
-- Dark text is the default for the approved light dashboard surface.
-  For a dark dashboard surface, optionally append ?theme=dark to the embed URL
-  (or &theme=dark when a query string already exists). This switches the text
-  and control palette only, and does not alter alert colors or fill.
-  The actual background is determined by Experience Builder and the browser's
-  iframe rendering. Configure the surrounding embed surface to match the chosen
-  text palette; a cross-origin iframe cannot detect the parent's background.
-- Existing geographic filtering, official alert colors, message replacement,
-  five-minute refresh, Reports, Observations and seasonal precipitation behavior
-  are unchanged.
+This archive changes the embedded viewer, not the ArcGIS gauge selector,
+Web Scene, grid layout, or map controls. No new server or npm installation.
 
-## Version 1.4 (prior release)
-- Restores the agreed watershed heading, compact tabs, simplified alert cards,
-  and seasonal precipitation links. The uploaded GitHub repository archive
-  contained the older version 1.2 source, so the version 1.3 changes have been
-  reapplied.
-- Active Alerts now shows only explicitly named flood products. Reports and
-  Observations retain their broader weather context.
-- Verified the 15 supported NWS colors against the official WatchesWarnings
-  renderer and hazards-map table. Version 1.4.1 uses these colors exclusively
-  as three-pixel outlines.
-- Replaces older messages with their newest active versions; distinct events
-  and separately issued active geographic segments are retained. Newest first.
+## Version 1.5.1
+- Compact header: two 1 CSS-pixel yellow rules separated by 2 pixels above and below.
+- Centered 20-pixel heading with solid warning triangles on alert tabs.
+- Watershed and italic parenthesized dynamic timestamp share a line where space permits. Refresh remains available.
+- Presentation-only revision; data-processing JavaScript and supporting files are unchanged.
+- Validation: source comparison and JavaScript syntax check; live browser and Experience Builder rendering not verified.
+
+## Version 1.5.0 (historical)
+- Explicit dark canvas #002033 (RGB 0, 32, 51), matching the dashboard.
+  Light mode remains transparent. Text and controls adapt for contrast.
+- Two full-width yellow (#FFFF00) 2-pixel horizontal rules, 3 pixels apart;
+  15 pixels of top padding inside the viewer. The exact distance below the
+  external gauge selector also depends on the Experience Builder layout.
+- Centered Alerts heading (24 pixels), flanked by two yellow warning triangles
+  (one on each side). Below it, the real retrieval time is centered in
+  italic 14-pixel lettering and parentheses, e.g. (Updated: 9:52 PM EST).
+  This example is not a hardcoded time. Eastern Standard/Daylight Time follows
+  America/New_York. Failed source notices remain visible separately.
+- Four tabs: Flood Warning (RI ONLY) [default], Reports (E. CT, RI),
+  Observations (E. CT, RI), and All Alerts. The warning tabs have matching
+  left/right warning icons. Reports/Observations have plain labels; their
+  main data remain limited to selected watershed locations, with separately
+  identified office-wide public information statements.
+- Removed the geographic scope selector and main HUC/polygon jargon.
+  All Alerts includes the broader regional and marine feeds. Its type filter
+  is retained. State-labeled affected areas appear Rhode Island first,
+  Connecticut next, then other areas when identifiable from the official text.
+  NWS message description and Protective Actions are visible, unabridged
+  apart from surrounding whitespace; View Details retains the original area
+  description, technical match information and official source link.
+- Warning titles have a yellow exclamation triangle on both sides.
+  Watches, advisories and statements do not. The warning title text is neutral;
+  the 3-pixel outline uses published NWS colors, when available.
+- Source attribution uses the full NOAA and NWS names.
+
+## Independent embed URLs
+Keep internal tabs by using the existing URL, or use one of these addresses
+for a separate native Experience Builder tab's Embed widget:
+- Flood Warning: https://depicted-maps.github.io/NOAA-Alert-Viewer/?theme=dark&tab=flood&nav=off
+- Reports: https://depicted-maps.github.io/NOAA-Alert-Viewer/?theme=dark&tab=reports&nav=off
+- Observations: https://depicted-maps.github.io/NOAA-Alert-Viewer/?theme=dark&tab=observations&nav=off
+- All Alerts: https://depicted-maps.github.io/NOAA-Alert-Viewer/?theme=dark&tab=alerts&nav=off
+
+Remove nav=off to keep the internal navigation visible. The tab parameter
+selects the initial display only. Independent embeds are not cross-iframe
+navigation controls. Build any external navigation in Experience Builder
+using the appropriate host layout or separate views.
 
 ## Data and scope
 - **Active alerts:** NWS /alerts/active?area=RI,CT and
   /alerts/active?zone=ANZ235,ANZ236,ANZ237,ANZ256,ANZ332.
-  The explicit allowlist consists of Flood Warning, Flood Watch, Flood Advisory,
-  Flood Statement, Flash Flood Warning, Flash Flood Watch, Flash Flood Statement,
-  and Coastal Flood and Lakeshore Flood Warning, Watch, Advisory and Statement.
-  General weather alerts, including wind alerts, general Special Weather Statements,
-  Hydrologic Outlooks, and separate storm-surge products, are not displayed in Alerts.
-  This is a deliberately scoped flood viewer, not a comprehensive NWS alert service.
-  No all-clear inference.
+  The default Flood Warning (RI ONLY) tab includes inland Flood Warning and
+  Flash Flood Warning products that match both the watershed and a configured
+  Rhode Island UGC county/forecast-zone code. Coastal and lakeshore products,
+  watches, advisories, statements, other hazards, Connecticut warnings and
+  uncertain-location records remain accessible via All Alerts. The latter
+  includes all active actual event types returned by the configured feeds,
+  not a national collection. No result is an all-clear.
 - **Alert lifecycle:** First deduplicate exact CAP message identifiers across both
   feeds. A newer actual Alert/Update/Cancel with official CAP references supersedes
   the earlier referenced messages. Apply this before filtering by type and geography.
@@ -67,19 +83,19 @@ or its gauge layers.
   for unlinked messages with changed geographic segments or multiple VTEC codes.
   Known superseded message IDs are remembered for the browser session for 14 days
   to guard against stale-source resurrection. Unresolved links or missing event
-  identifiers are retained rather than guessed. Active cards are sorted newest first.
+  identifiers are retained rather than guessed. Active cards are sorted Rhode Island first, Connecticut next, and others last,
+  then newest first within each group.
   An explicitly selected ?alert=<encoded official NWS alert URL or URN> opens the
-  specified flood message, possibly historical, independently of location; a
-  non-flood selection provides an official link rather than an active card.
+  specified message, possibly historical, independently of location or event type.
+  Historical and non-actual selected messages remain explicitly identified.
   Sources: https://www.weather.gov/media/alert/CAP_v12_guide_05-16-2017.pdf
   and https://www.weather.gov/media/alert/CAP_v12_guide_03-07-2017.pdf
-- **Color standard:** https://www.weather.gov/help-map/ matching the renderer at
-  https://mapservices.weather.noaa.gov/eventdriven/rest/services/WWA/watch_warn_adv/FeatureServer/1?f=pjson
-  (verified December 24, 2026). In particular Flash Flood Warning/Statement is
-  #8B0000, Flood Warning/Statement is #00FF00, Flood Watch/Flash Flood Watch is
-  #2E8B57, and Flood Advisory is #00FF7F. Alert borders use these exact official
-  values with neutral lettering and no fill. The actual ArcGIS scene is separate;
-  this viewer does not edit, draw, or synchronize the scene's warning polygons.
+- **Color standard:** https://www.weather.gov/help-map/ (published hazard
+  color table). Known opaque official RGB values are used exclusively for
+  three-pixel card outlines. Products without an opaque published color
+  receive the neutral border. All cards remain transparent; warnings have
+  matching yellow exclamation-triangle symbols, not severity-based fills.
+  ArcGIS scene symbology is separate and is not edited or synchronized here.
 - **Watershed:** default is USGS WBD HUC8 01100007 (Pawcatuck River).
   Geometry downloaded as WGS84 GeoJSON from USGS National Map WBD MapServer/4,
   exact geographic polygon (not the 1-ft DEM). Query:
@@ -90,10 +106,18 @@ or its gauge layers.
   codes are matched against counties and forecast/fire zones intersecting the boundary:
   CTC011, CTC015, RIC003, RIC009, CTZ004, CTZ008, CTZ012, RIZ003, RIZ004, RIZ006.
   These were verified against NWS reference-map geometries, not inferred from names.
-  Zone-wide warnings can relate to areas outside the basin; they are explicitly labeled
-  as zone overlap. Unknown/malformed geography is retained rather than hidden and flagged.
-  The regional toggle displays flood-only records from the RI/CT and nearby marine collections;
-  marine offshore zones do not intersect the watershed. This toggle affects alerts only.
+  Zone-wide warnings can relate to areas outside the basin; they are labeled
+  as zone overlap in View Details. The default RI tab additionally requires
+  RIC003, RIC009, RIZ003, RIZ004 or RIZ006. The geographic test is the existing
+  full watershed intersection (or verified overlapping zone), plus official
+  Rhode Island UGC membership. This is a screening method, not a geometric
+  intersection with an independently clipped Rhode Island portion of the basin.
+  For cross-state polygons the exact RI-side intersection is not certified.
+  An alert with no required Rhode Island geocode is not promoted into the
+  RI-only tab; see All Alerts for all regional records. Geographic uncertainty
+  and the HUC number are documented under View Details.
+  The All Alerts tab covers RI/CT land and the five selected marine zones;
+  marine alerts are intentionally not restricted to the watershed.
   Reference service:
   https://mapservices.weather.noaa.gov/static/rest/services/nws_reference_maps/nws_reference_map/MapServer
 - **Storm reports:** official NWS Local Storm Reports MapServer/2 (last 72h) queried by
@@ -126,27 +150,22 @@ or its gauge layers.
 Active alerts refresh every 5 minutes; storm reports refresh when visible and at the
 same interval. Observations refresh when entering the tab or pressing Refresh, so
 reading an expanded statement is not interrupted automatically. Local time displayed
-in America/New_York. Keep the source disclaimers visible. Selected alert and regional
-mode are independent. Geography can change; revalidate the UGC overlay and station
+in America/New_York. Keep the source disclaimers visible. Selected-message mode and regional coverage are independent. Geography can change; revalidate the UGC overlay and station
 inventory periodically. Public APIs may return incomplete data, timeout, or change
 schemas. Stale alert-source data is retained and labeled after a feed failure; other
 tabs show explicit failure messages. The viewer supplements rather than replaces
 official emergency warnings, instructions and emergency management channels.
 
 ## Validation
-Version 1.4.1 preserves the original lifecycle logic and spatial files. Checked
-JavaScript syntax, exact official-color assignments, CSS rules for transparent
-canvas/cards and four-sided 3-pixel outlines, responsive rules, and repeated
-the lifecycle and seasonal regression tests. Browser rendering inside the
-actual Experience Builder iframe still requires a deployed smoke test.
+Version 1.5.0 retains message replacement, cancellation, expiration,
+station, storm report, and seasonal precipitation logic from v1.4.1.
+The JavaScript syntax and synthetic DOM/feed regression tests passed: default
+RI warning tab; RI/CT ranking; broad regional event types; CAP update replacement;
+expired and non-actual message exclusion; source failure with stale timestamp
+and preserved records; direct tab URLs and hidden navigation; selected-message
+mode; warning-only icon use; transparent cards; official known color mapping;
+CSS rules for the new heading and separator.
 
-Tested version 1.4 with actual captured NOAA/NWS data on December 24, 2026 and
-synthetic lifecycle regression cases, using a JavaScript DOM simulation. All 15
-allowed colors matched the official WWA renderer exactly. The captured response
-produced 10 watershed flood cards, including two distinct Flash Flood Warnings,
-and 25 regional flood cards after filtering. Tested exact-ID deduplication, CAP
-reference replacement, VTEC fallback, distinct event/zone/river segments,
-equal-time messages, cancel/upgrade, expiry, non-flood and non-actual exclusion,
-stale-source suppression of replaced messages, selected-message mode, and both
-seasonal boundaries in Eastern time. The real GitHub Pages deployment and
-Experience Builder rendering still require a smoke test.
+The local browser executable was unavailable, so a rendered browser check,
+live NWS response check and actual Experience Builder iframe layout test remain
+to be performed after deployment. No live alert data is embedded in this package.
