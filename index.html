@@ -15,8 +15,8 @@
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --text:#f4f8fa;--muted:#c2cdd2;--line:#98a7ae;--accent:#79e5ed;
-  --warn:#ffd48b;--danger:#ffadb8;--selected:#dce6eb;--selected-text:#142127;
+  --text:#ffffff;--muted:#d2dce2;--line:#98a7ae;--accent:#79e5ed;
+  --warn:#ffd48b;--danger:#ffadb8;--selected:#36576b;--selected-text:#ffffff;
   --hover:rgba(121,229,237,.12);--option-bg:#002033;--canvas:#002033;--heading:#FFFF00;
 }
 *{box-sizing:border-box}
@@ -87,19 +87,22 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
 .precip-row[hidden]{display:none}
 @media(max-width:450px){nav{flex-wrap:wrap} nav button{flex-basis:calc(50% - 4px)}}
 @media(max-width:300px){main{padding:15px 5px 5px}h1{font-size:18px;margin-left:48px;margin-right:48px}#refresh{font-size:10px;padding:2px 3px}article{padding:6px}button{padding:3px 5px}}
+:root[data-theme="dark"] nav button{color:#fff;font-weight:700}
+:root[data-theme="dark"] .message{color:#fff;font-size:14px}
+:root[data-theme="dark"] #watershed,:root[data-theme="dark"] #updated{color:#fff}
 </style>
 </head>
 <body>
 <main>
 <header><div class="heading-group">
-<h1 id="heading" class="warning-title"><span class="warning-icon" aria-hidden="true"><span>!</span></span><span>Alerts</span><span class="warning-icon" aria-hidden="true"><span>!</span></span></h1>
+<h1 id="heading" class="warning-title"><span>Alerts</span></h1>
 <div class="header-meta"><p id="watershed">Wood-Pawcatuck Watershed</p><p id="updated">(Not yet updated)</p></div></div>
 <button id="refresh" type="button" aria-label="Refresh current tab">Refresh</button></header>
 <nav id="tabs" aria-label="Weather data categories">
-<button data-tab="flood" class="warning-title" aria-pressed="true"><span class="warning-icon" aria-hidden="true"><span>!</span></span><span>Flood Warning (RI ONLY)</span><span class="warning-icon" aria-hidden="true"><span>!</span></span></button>
+<button data-tab="flood" class="warning-title" aria-pressed="true"><span>Flood Warning (RI ONLY)</span></button>
 <button data-tab="reports" aria-pressed="false">Reports (E. CT, RI)</button>
 <button data-tab="observations" aria-pressed="false">Observations (E. CT, RI)</button>
-<button data-tab="alerts" class="warning-title" aria-pressed="false"><span class="warning-icon" aria-hidden="true"><span>!</span></span><span>All Alerts</span><span class="warning-icon" aria-hidden="true"><span>!</span></span></button>
+<button data-tab="alerts" class="warning-title" aria-pressed="false"><span>All Alerts</span></button>
 </nav>
 <p id="scope"></p>
 <p id="status" role="status" aria-live="polite"></p>
@@ -127,7 +130,7 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
   const query = new URLSearchParams(location.search);
   // The iframe cannot inspect its cross-origin parent background. A light surface
   // is the default; ?theme=dark explicitly sets the FloodAware navy canvas.
-  document.documentElement?.setAttribute("data-theme",query.get("theme")==="dark"?"dark":"light");
+  document.documentElement?.setAttribute("data-theme",query.get("theme")==="light"?"light":"dark");
   const selected = query.get("alert");
   const selectionMode = query.has("alert");
   const clock = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
@@ -252,7 +255,7 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
   const RIVER_WARNINGS=new Set(["Flood Warning","Flash Flood Warning"]);
   const isAlertTab=t=>t==="flood"||t==="alerts";
   function warningIcon(){const n=el("span",null,"warning-icon");n.setAttribute("aria-hidden","true");n.append(el("span","!"));return n}
-  function setHeading(t){heading.replaceChildren();heading.classList.toggle("warning-title",isAlertTab(t));if(isAlertTab(t))heading.append(warningIcon(),el("span","Alerts"),warningIcon());else heading.textContent=t==="reports"?"Reports":"Observations"}
+  function setHeading(t){heading.replaceChildren();heading.classList.toggle("warning-title",isAlertTab(t));if(isAlertTab(t))heading.append(el("span","Alerts"));else heading.textContent=t==="reports"?"Reports":"Observations"}
   function parseVtec(raw){
     return (Array.isArray(raw)?raw:[]).map(v=>{
       const m=/^\/([OTEX])\.([A-Z]{3})\.([A-Z0-9]{4})\.([A-Z]{2})\.([A-Z])\.(\d{4})\.(\d{6}T\d{4}Z)-(\d{6}T\d{4}Z)\/$/.exec(v);
@@ -468,7 +471,7 @@ nav button[aria-pressed=true]{background:var(--selected);color:var(--selected-te
       const ended=date(r.ends),expires=date(r.expires),expired=(expires!==null&&expires<=Date.now())||(ended!==null&&ended<=Date.now());
       article.dataset.expired=String(expired);
       const title=el("h2",r.type);
-      if(category(r.type)==="Warning"){title.className="warning-title";title.replaceChildren(warningIcon(),el("span",r.type),warningIcon())}
+      if(category(r.type)==="Warning"){title.className="warning-title";title.replaceChildren(el("span",r.type))}
       article.append(title);
       if(expired)add(article,"div","Time limit passed — check for an updated alert.","flag");
       if(r.messageType==="Cancel")add(article,"div","Cancellation message — check for updates.","flag");
