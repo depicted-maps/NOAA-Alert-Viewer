@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NWS Weather Intelligence</title>
+<style>
+:root{color-scheme:dark;--bg:#002033;--panel:#062b40;--line:#315263;--text:#f4f8fa;--muted:#b0c5ce;--accent:#00fff5;--warn:#ffb65c;--danger:#ff7886;font:14px/1.36 system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{max-width:950px;margin:auto;padding:8px;min-width:0}header{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:4px}h1{font-size:15px;font-weight:750;margin:0;color:var(--accent)}button{font:inherit;background:transparent;color:var(--accent);border:1px solid var(--line);border-radius:4px;padding:4px 8px;cursor:pointer;white-space:nowrap}button:hover{background:#124052}button:disabled{opacity:.5;cursor:wait}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}#scope,#status{font-size:11px;color:var(--muted);margin:3px 0;overflow-wrap:anywhere}#status[data-kind=error]{color:var(--danger)}#status[data-kind=loading]{color:var(--warn)}#alerts{display:grid;gap:5px;margin-top:6px}article{border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:4px;background:var(--panel);padding:7px 8px;min-width:0}article[data-severity=Extreme],article[data-severity=Severe]{border-left-color:var(--danger)}article[data-expired=true]{border-left-color:var(--muted)}h2{margin:0 0 2px;font-size:14px;line-height:1.25;font-weight:750;overflow-wrap:anywhere}.meta,.time,.area{margin:2px 0;overflow-wrap:anywhere}.meta,.time{font-size:11px;color:var(--muted)}.area{font-size:12px;color:var(--text)}.flag{color:var(--danger);font-size:11px;font-weight:700}.message{margin:4px 0;font-size:12px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}.detail-title{color:var(--warn);font-weight:700;margin-top:8px}details{margin-top:5px;border-top:1px solid var(--line);padding-top:4px}summary{color:var(--accent);font-size:12px;font-weight:650;cursor:pointer}a{color:var(--accent);font-size:12px;overflow-wrap:anywhere}footer{font-size:10px;color:var(--muted);margin-top:7px}footer a{font-size:10px}.filter{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);margin:5px 0}.filter[hidden]{display:none}.filter select{min-width:0;max-width:100%;font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:3px 5px;flex:1}article[data-category=Watch]{border-left-color:#ffd66c}article[data-category=Advisory]{border-left-color:#9ac4ff}article[data-category=Other]{border-left-color:#a5b5bd}article[data-severity=Extreme],article[data-severity=Severe]{border-left-color:var(--danger)}.empty{padding:10px;border:1px solid var(--line);border-radius:4px;color:var(--muted);font-size:12px}.notice{color:var(--warn);font-size:11px;margin:3px 0}#status[hidden]{display:none}@media(max-width:300px){main{padding:5px}h1{font-size:14px}article{padding:6px}button{padding:3px 5px}}
+nav{display:flex;gap:4px;margin:5px 0}nav button{flex:1;white-space:normal;font-size:11px;padding:5px 3px}nav button[aria-pressed=true]{background:var(--accent);color:var(--bg);font-weight:750}.metric{font-size:13px;font-weight:650;margin:3px 0}.sources{display:grid;gap:5px}.sources a{display:block}#scope-select{flex:1}#alerts[hidden],#secondary[hidden],#tabs[hidden],#scope-wrap[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<header><h1>NWS Weather Intelligence</h1><button id="refresh" type="button" aria-label="Refresh active alerts">Refresh</button></header>
+<nav id="tabs" aria-label="Weather data categories"><button data-tab="alerts" aria-pressed="true">Active alerts</button><button data-tab="reports" aria-pressed="false">Storm reports</button><button data-tab="observations" aria-pressed="false">Observations</button></nav>
+<label id="scope-wrap" class="filter">Area <select id="scope-select"><option value="basin">Wood–Pawcatuck watershed</option><option value="region">RI &amp; CT + nearby marine alerts</option></select></label>
+<p id="scope"></p>
+<p id="status" role="status" aria-live="polite"></p>
+<label id="filter-wrap" class="filter"><span>Show</span><select id="filter" aria-label="Filter alert categories"><option value="All">All alerts</option></select></label>
+<label id="report-wrap" class="filter" hidden>Period <select id="report-hours"><option value="24">24 hours</option><option value="48">48 hours</option><option value="72" selected>72 hours</option></select></label><section id="secondary" hidden></section><section id="alerts" aria-label="National Weather Service alerts"></section>
+<footer>Source: <a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">National Weather Service</a> · Alerts may change quickly. Follow official instructions.</footer>
+</main>
+<script src="spatial.js"></script>
+<script>
+"use strict";
+(() => {
+  const SOURCES = [
+    {key:"land",label:"RI & CT land",url:"https://api.weather.gov/alerts/active?area=RI,CT"},
+    {key:"marine",label:"nearby marine zones",url:"https://api.weather.gov/alerts/active?zone=ANZ235,ANZ236,ANZ237,ANZ256,ANZ332"}
+  ];
+  const REFRESH_MS = 5 * 60 * 1000;
+  const TIMEOUT_MS = 16000;
+  const list = document.getElementById("alerts");
+  const status = document.getElementById("status");
+  const scope = document.getElementById("scope");
+  const refresh = document.getElementById("refresh");
+  const filter = document.getElementById("filter");
+  const query = new URLSearchParams(location.search);
+  const selected = query.get("alert");
+  const selectionMode = query.has("alert");
+  const clock = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
+  const lastClock = new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"2-digit",second:"2-digit",timeZoneName:"short"});
+  const severityRank = {Extreme:0,Severe:1,Moderate:2,Minor:3,Unknown:4};
+  const urgencyRank={Immediate:0,Expected:1,Soon:2,Future:3,Past:4,Unknown:5};
+  const categories=["All","Warning","Watch","Advisory","Other"];
+  const secondary=document.getElementById("secondary"), tabs=document.getElementById("tabs"), scopeSelect=document.getElementById("scope-select"), reportHours=document.getElementById("report-hours");
+  const UGC=new Set(["CTC011","CTC015","RIC003","RIC009","CTZ004","CTZ008","CTZ012","RIZ003","RIZ004","RIZ006"]);
+  let basin=null,tab="alerts",allRecords=[],secondaryRunning=false, secondaryToken=0, alertStatusText="",alertStatusKind="ok";
+  const boundaryReady=selectionMode?Promise.resolve():json("pawcatuck-huc8.geojson").then(d=>{basin=BasinSpatial.compile(d.features[0].geometry)}).catch(()=>{basin=null});
+  let running=false,lastSuccess=null,currentRecords=[],timer=null,lastBySource=new Map(),complete=false;
+  let emptyMessage="No active alert records returned for the configured areas. This is not an all-clear.";
+  function category(event){
+    if(/\bwarning\b/i.test(event))return "Warning";
+    if(/\bwatch\b/i.test(event))return "Watch";
+    if(/\badvisory\b/i.test(event))return "Advisory";
+    return "Other";
+  }
+  function updateFilter(){
+    const old=filter.value||"All";filter.replaceChildren();
+    for(const c of categories){
+      const n=c==="All"?currentRecords.length:currentRecords.filter(r=>category(r.type)===c).length;
+      const option=el("option",({All:"All alerts",Warning:"Warnings",Watch:"Watches",Advisory:"Advisories",Other:"Other alerts / statements"})[c]+" ("+n+")");
+      option.value=c;filter.append(option);
+    }
+    filter.value=categories.includes(old)?old:"All";
+  }
+  function drawFiltered(){
+    const c=filter.value||"All";
+    const records=c==="All"?currentRecords:currentRecords.filter(r=>category(r.type)===c);
+    draw(records,c==="All"?emptyMessage:("No "+({Warning:"warnings",Watch:"watches",Advisory:"advisories",Other:"other alerts"})[c]+" in the available response.")+(complete?"":" Some alert data may be unavailable."));
+  }
+  function setStatus(text,kind="ok"){alertStatusText=text;alertStatusKind=kind;if(tab==="alerts"){status.textContent=text;status.dataset.kind=kind}}
+  function secondaryStatus(t,k="ok"){status.textContent=t;status.dataset.kind=k}
+  function matchAlert(r){if(!basin)return null; if(r.geometry){try{const hit=basin.intersects(r.geometry);if(hit!==null)return hit?"Alert polygon intersects watershed":false}catch{}}
+    if(r.ugc.length)return r.ugc.some(c=>UGC.has(c))?"Affected county/forecast zone overlaps watershed":false;
+    return null;
+  }
+  function applyScope(){if(selectionMode)return;const regional=scopeSelect.value==="region";currentRecords=[];for(const r of allRecords){const match=matchAlert(r);if(regional||match!==false)currentRecords.push({...r,match:match===false?"Outside watershed · Regional alert":match||"Geographic match unverified"});}
+    const unknown=currentRecords.filter(r=>r.match==="Geographic match unverified").length;
+    if(tab==="alerts")scope.textContent=regional?"Regional alert coverage; reports and observations remain local.":basin?"HUC8 01100007 · Polygon or official zone overlap"+(unknown?" · "+unknown+" unverified": ""):"Boundary unavailable — geography unverified.";
+    emptyMessage=complete&&basin?"No active alert records matched this area. This is not an all-clear.":"No verified records; data or boundary may be unavailable. Check NWS.";
+    updateFilter();if(tab==="alerts")drawFiltered();
+  }
+  function text(v){return typeof v==="string"?v.trim():""}
+  function date(v){const t=Date.parse(v);return Number.isFinite(t)?t:null}
+  function fmt(v){const t=date(v);return t===null?"":clock.format(t)}
+  function el(tag,value,cls){const n=document.createElement(tag);if(value)n.textContent=value;if(cls)n.className=cls;return n}
+  function alertURL(value){
+    const val=text(value);
+    if (!val) throw Error("Missing NWS alert identifier");
+    const candidate=val.startsWith("urn:oid:")?"https://api.weather.gov/alerts/"+val:val;
+    const u=new URL(candidate);
+    if(u.protocol!=="https:"||u.hostname!=="api.weather.gov"||u.port||u.username||u.password||u.search||u.hash||!/^\/alerts\/[^/]+$/.test(u.pathname)||u.pathname==="/alerts/active") throw Error("Invalid NWS alert URL");
+    return u.href;
+  }
+  function add(parent,tag,value,cls){if(value){const n=el(tag,value,cls);parent.append(n);return n}}
+  async function json(url){
+    const ctl=new AbortController(), timeout=setTimeout(()=>ctl.abort(),TIMEOUT_MS);
+    try{
+      const response=await fetch(url,{signal:ctl.signal,headers:{Accept:"application/json, application/geo+json"}});
+      if(!response.ok)throw Error("HTTP "+response.status);
+      return await response.json();
+    }finally{clearTimeout(timeout)}
+  }
+  function fromProperties(p,link){
+    return {id:link,link,type:text(p.event)||"NWS alert",office:text(p.senderName),sent:text(p.sent),expires:text(p.expires),ends:text(p.ends),onset:text(p.onset),severity:text(p.severity),urgency:text(p.urgency),certainty:text(p.certainty),area:text(p.areaDesc),headline:text(p.headline),description:text(p.description),instruction:text(p.instruction),messageType:text(p.messageType),alertStatus:text(p.status),error:""};
+  }
+  function featureRecord(f){
+    const p=f?.properties;
+    if(!p||!text(p.event))throw Error("An alert record was missing its event type.");
+    let link="";
+    for(const v of [f.id,p["@id"],p.id])try{link=alertURL(v);break}catch{}
+    const r=fromProperties(p,link);r.geometry=f.geometry;r.ugc=Array.isArray(p.geocode?.UGC)?p.geocode.UGC:[];
+    if(!link){r.id=[r.type,r.sent,r.office,r.area,r.headline].join("|");r.error="This alert has no verified individual NWS data URL."}
+    return r;
+  }
+  async function retrieveCollection(source){
+    let next=source.url, records=[],pages=0, visited=new Set();
+    while(next){
+      const u=new URL(next);
+      if(u.protocol!=="https:"||u.hostname!=="api.weather.gov"||u.port||u.username||u.password||!(u.pathname==="/alerts"||u.pathname.startsWith("/alerts/active")))throw Error("Unexpected pagination URL.");
+      if(visited.has(u.href)||++pages>20)throw Error("Incomplete alert collection.");
+      visited.add(u.href);
+      const d=await json(u.href);
+      if(d.type!=="FeatureCollection"||!Array.isArray(d.features))throw Error("NWS did not return an alert collection.");
+      records.push(...d.features.map(featureRecord));
+      next=text(d.pagination?.next);
+    }
+    return records;
+  }
+  async function enrich(record){
+    try{
+      const d=await json(record.link),p=d.properties;
+      if(!p||!text(p.event))throw Error("Unexpected alert response");
+      return fromProperties(p,record.link);
+    }catch(e){return {...record,error:"Full NWS details unavailable. "+(e.name==="AbortError"?"Request timed out.":"Please retry or consult the NWS source.")}}
+  }
+  function sortRecords(a,b){return (urgencyRank[a.urgency]??5)-(urgencyRank[b.urgency]??5)||(severityRank[a.severity]??4)-(severityRank[b.severity]??4)||(date(b.sent)||0)-(date(a.sent)||0)}
+  function draw(records,emptyMessage){
+    const open=new Set([...list.querySelectorAll("article")].filter(a=>a.querySelector("details")?.open).map(a=>a.dataset.id));
+    list.replaceChildren();
+    if(!records.length){list.append(el("p",emptyMessage||"No alert records returned by this feed.","empty"));return}
+    for(const r of [...records].sort(sortRecords)){
+      const article=el("article");article.dataset.id=r.id;article.dataset.severity=r.severity||"Unknown";article.dataset.category=category(r.type);
+      const ended=date(r.ends),expires=date(r.expires),expired=(expires!==null&&expires<=Date.now())||(ended!==null&&ended<=Date.now());
+      article.dataset.expired=String(expired);
+      add(article,"h2",r.type);
+      if(expired)add(article,"div","Time limit passed — check for an updated alert.","flag");
+      if(r.messageType==="Cancel")add(article,"div","Cancellation message — check for updates.","flag");
+      if(r.alertStatus && r.alertStatus!=="Actual")add(article,"div","NWS message status: "+r.alertStatus,"flag");
+      add(article,"div",[r.office,r.severity?r.severity+" severity":"",r.urgency?r.urgency+" urgency":""].filter(Boolean).join(" · "),"meta");
+      add(article,"p",r.area,"area");
+      if(r.match)add(article,"p",r.match,r.match.includes("unverified")?"notice":"meta");
+      if(!r.area)add(article,"p","Affected areas not supplied by NWS.","notice");
+      add(article,"p",[fmt(r.sent)?"Issued "+fmt(r.sent):"",fmt(r.expires)?"Expires "+fmt(r.expires):""].filter(Boolean).join(" · "),"time");
+      if(date(r.onset)!==null&&date(r.onset)>Date.now())add(article,"p","Starts "+fmt(r.onset),"time");
+      if(ended!==null&&ended!==expires)add(article,"p","Event ends "+fmt(r.ends),"time");
+      if(!r.description&&r.headline)add(article,"p",r.headline,"message");
+      if(r.error)add(article,"p",r.error,"notice");
+      if(r.description||r.instruction||r.headline){
+        const details=el("details");details.open=open.has(r.id)||selectionMode;
+        details.append(el("summary","Warning details & safety instructions"));
+        if(r.headline)add(details,"p",r.headline,"message");
+        if(r.certainty)add(details,"p","Certainty: "+r.certainty,"meta");
+        if(r.description)add(details,"p",r.description,"message");
+        else add(details,"p","No separate description was provided by NWS.","meta");
+        if(r.instruction){add(details,"div","Protective actions","detail-title");add(details,"p",r.instruction,"message")}
+        if(!r.instruction)add(details,"p","No separate instruction text was supplied by NWS.","meta");
+        article.append(details);
+      }
+      if(r.link){const link=el("a","Official NWS alert data");link.href=r.link;link.target="_blank";link.rel="noopener noreferrer";article.append(link)}
+      list.append(article);
+    }
+  }
+  async function load(){
+    if(running)return;
+    running=true;refresh.disabled=true;
+    setStatus(lastSuccess?"Refreshing…":"Retrieving NWS alerts…","loading");
+    try{
+      if(selectionMode){
+        const link=alertURL(selected);
+        const record=await enrich({id:link,link,type:"NWS alert",office:"",sent:"",expires:""});
+        if(record.error)throw Error(record.error);
+        currentRecords=[record];lastSuccess=Date.now();draw(currentRecords);
+        setStatus("Updated "+lastClock.format(lastSuccess));
+      }else{
+        const results=await Promise.allSettled(SOURCES.map(retrieveCollection));
+        const failed=[];
+        results.forEach((result,i)=>{
+          const src=SOURCES[i];
+          if(result.status==="fulfilled")lastBySource.set(src.key,{records:result.value,at:Date.now()});
+          else failed.push(src);
+        });
+        complete=failed.length===0;
+        if(!lastBySource.size)throw Error("Land and marine alerts could not be retrieved.");
+        const all=[...lastBySource.values()].flatMap(v=>v.records);
+        const unique=new Map();
+        for(const r of all){
+          const old=unique.get(r.id);
+          if(!old||(date(r.sent)||0)>=(date(old.sent)||0))unique.set(r.id,r);
+        }
+        allRecords=[...unique.values()];await boundaryReady;applyScope();
+        lastSuccess=Math.max(...[...lastBySource.values()].map(v=>v.at));
+        
+        const prefix="Alert feeds";
+        if(complete&&basin)setStatus(prefix+" · Updated "+lastClock.format(lastSuccess));
+        else setStatus(prefix+" · Incomplete data: "+(!basin?"boundary unavailable; ":"")+failed.map(s=>s.label+(lastBySource.has(s.key)?" (last successful "+lastClock.format(lastBySource.get(s.key).at)+")":" (unavailable)")).join("; ")+". Check NWS.","error");
+      }
+    }catch(e){
+      const message=e.name==="AbortError"?"Request timed out.":(e.message||"Request failed.");
+      if(lastSuccess!==null){if(tab==="alerts")drawFiltered();setStatus("Refresh failed · Showing last successful response from "+lastClock.format(lastSuccess)+". "+message,"error")}
+      else{list.replaceChildren(el("p","Unable to verify alerts. Check the official NWS site or select Refresh.","empty"));setStatus(message,"error")}
+    }finally{running=false;refresh.disabled=false;clearTimeout(timer);timer=setTimeout(()=>{load();if(tab==="reports")loadSecondary()},REFRESH_MS)}
+  }
+  if(selectionMode){tabs.hidden=true;document.getElementById("scope-wrap").hidden=true;document.querySelector("h1").textContent="Selected NWS Alert";scope.textContent="Official alert selected in Experience Builder.";document.getElementById("filter-wrap").hidden=true}
+  else scope.textContent="Loading watershed boundary…";
+  refresh.addEventListener("click",()=>tab==="alerts"?load():loadSecondary());
+  filter.addEventListener("change",drawFiltered);
+  const LSR="https://mapservices.weather.noaa.gov/vector/rest/services/obs/nws_local_storm_reports/MapServer/2/query";
+  const STATIONS=[["KWST","Westerly State Airport",[-71.79889,41.34972]],["AN446","West Greenwich",[-71.7197,41.615]],["CT025","North Stonington I-95",[-71.80045,41.44047]],["D8163","Charlestown",[-71.63283,41.42433]],["E7639","Hope Valley",[-71.70533,41.5225]],["F6359","Ashaway",[-71.792,41.44117]],["COOPKGNR1","Kingston",[-71.543,41.4903]],["PFKR1","Kingston Peckham Farms",[-71.54167,41.47806]],["PRKR1","Kingston Plains Road",[-71.54111,41.49083]]];
+  const stamp=t=>Number.isFinite(t)?clock.format(t):"Unknown time";
+  function sourceLink(p,title,url){const a=el("a",title);a.href=url;a.target="_blank";a.rel="noopener noreferrer";p.append(a);return a}
+  function block(title){const a=el("article");a.append(el("h2",title));return a}
+  function verifyCollection(d){if(d?.error||d?.type!=="FeatureCollection"||!Array.isArray(d.features))throw Error("Invalid feature collection");return d.features}
+  async function reports(){
+    const hours=Number(reportHours.value)||72, cutoff=Date.now()-hours*3600000;
+    const url=LSR+"?"+new URLSearchParams({where:"1=1",geometry:basin.bbox.join(","),geometryType:"esriGeometryEnvelope",inSR:"4326",spatialRel:"esriSpatialRelIntersects",outFields:"*",returnGeometry:"true",outSR:"4326",f:"geojson"});
+    const d=await json(url);if(d.exceededTransferLimit||d.properties?.exceededTransferLimit)throw Error("Storm report query exceeded transfer limit");
+    const fs=verifyCollection(d),unique=new Map();let excluded=0;
+    for(const f of fs){if(f.geometry?.type!=="Point"||!Number.isFinite(f.properties?.lsr_validtime)){excluded++;continue}
+      if(!basin.point(f.geometry.coordinates)||f.properties.lsr_validtime<cutoff)continue;
+      const p=f.properties;unique.set([p.lsr_validtime,p.descript,p.loc_desc,p.magnitude,p.remarks].join("|"),p)}
+    const wrap=el("div",null,"sources");
+    if(!unique.size)wrap.append(el("p","No local storm reports returned in the watershed in the last "+hours+" hours. This does not establish that no damage occurred.","empty"));
+    for(const p of [...unique.values()].sort((a,b)=>b.lsr_validtime-a.lsr_validtime)){
+      const a=block(text(p.descript)||"Storm report");
+      add(a,"p",[p.loc_desc,p.state].filter(Boolean).join(", "),"area");add(a,"p",stamp(p.lsr_validtime)+" · "+(p.wfo||"NWS"),"time");
+      const magnitude=String(p.magnitude??"").trim();if(magnitude)add(a,"p",magnitude+" "+text(p.units)+" · as reported","metric");
+      if(p.remarks){const q=el("details");q.append(el("summary","Report remarks"));add(q,"p",p.remarks,"message");a.append(q)}
+      wrap.append(a);
+    }
+    wrap.append(el("p","Preliminary reports, not verified current conditions or road closures. NWS feed: 72-hour rolling archive, updated periodically.","notice"));
+    sourceLink(wrap,"Official NWS local storm reports","https://mapservices.weather.noaa.gov/vector/rest/services/obs/nws_local_storm_reports/MapServer");
+    return {wrap,status:unique.size+" report"+(unique.size===1?"":"s")+" · "+lastClock.format(Date.now())+(excluded?" · "+excluded+" records had missing time or location":""),kind:excluded?"error":"ok"};
+  }
+  function quantity(q,kind){
+    if(!q||typeof q.value!=="number"||!Number.isFinite(q.value)||["X","Q","Z"].includes(q.qualityControl))return null;
+    const v=q.value,u=q.unitCode?.split(":").pop();let n=null;
+    if(kind==="wind"){if(u==="km_h-1")n=v/1.609344;else if(u==="m_s-1")n=v*2.236936;else if(u==="kn")n=v*1.150779;else if(u==="mi_h-1")n=v;return n===null?null:Math.round(n)+" mph"}
+    if(kind==="precip"){if(u==="mm")n=v/25.4;else if(u==="m")n=v/0.0254;else if(u==="in")n=v;return n===null?null:n.toFixed(2)+" in"}
+    return null;
+  }
+  async function station(st){
+    const [id,name,coords]=st;if(!basin.point(coords))throw Error("Station outside boundary");
+    const url="https://api.weather.gov/stations/"+encodeURIComponent(id)+"/observations/latest";
+    const d=await json(url),p=d.properties;if(!p||!date(p.timestamp))throw Error("Observation missing");
+    const a=block(name+" · "+id), age=Date.now()-date(p.timestamp);
+    add(a,"p",fmt(p.timestamp)+(age>3*3600000?" · Older than 3 hours":""),"time");
+    if(age>3*3600000)add(a,"p","Stale observation — not current conditions.","notice");
+    if(p.provider)add(a,"p","Provider: "+p.provider,"meta");
+    const wind=quantity(p.windSpeed,"wind"), gust=quantity(p.windGust,"wind");
+    // Some official ASOS records omit the structured gust but retain the measured METAR gust.
+    const metar=typeof p.rawMessage==="string"?p.rawMessage.match(/\b(?:\d{3}|VRB)\d{2,3}G(\d{2,3})KT\b/):null;
+    const rawGust=!gust&&p.provider==="ASOS"&&metar?Math.round(Number(metar[1])*1.150779)+" mph":null;
+    const metrics=[wind?"Wind "+wind:"",gust?"Gust "+gust:rawGust?"Gust "+rawGust+" (METAR)":"",quantity(p.precipitationLastHour,"precip")!==null?"1h precip "+quantity(p.precipitationLastHour,"precip"):"",quantity(p.precipitationLast3Hours,"precip")!==null?"3h precip "+quantity(p.precipitationLast3Hours,"precip"):"",quantity(p.precipitationLast6Hours,"precip")!==null?"6h precip "+quantity(p.precipitationLast6Hours,"precip"):""].filter(Boolean);
+    if(metrics.length)add(a,"p",metrics.join(" · "),"metric");else add(a,"p","No wind or precipitation values reported in latest record.","meta");
+    sourceLink(a,"NWS observation data",url);return a;
+  }
+  async function pns(office){
+    const url="https://api.weather.gov/products/types/PNS/locations/"+office;
+    const d=await json(url);if(!Array.isArray(d["@graph"]))throw Error("Statements unavailable");
+    const a=block("NWS "+office+" · Public Information Statements");
+    const recent=d["@graph"].filter(p=>date(p.issuanceTime)!==null&&date(p.issuanceTime)>=Date.now()-72*3600000).sort((a,b)=>date(b.issuanceTime)-date(a.issuanceTime));
+    add(a,"p","Office-wide, not watershed-filtered. May include measured and estimated snow, rainfall, wind and other information.","meta");
+    if(!recent.length)add(a,"p","No statements returned for the last 72 hours.","meta");
+    for(const p of recent){
+      const u=new URL(p["@id"]);if(u.origin!=="https://api.weather.gov"||!/^\/products\/[a-f0-9-]+$/i.test(u.pathname))continue;
+      const d=el("details"),s=el("summary","Issued "+fmt(p.issuanceTime));d.append(s);let fetched=false;
+      d.addEventListener("toggle",async()=>{if(!d.open||fetched)return;fetched=true;const msg=el("p","Loading official statement…","message");d.append(msg);try{const r=await json(u.href);if(!text(r.productText))throw Error("No product text");msg.textContent=r.productText}catch{msg.textContent="Statement text unavailable. Close and reopen to retry.";fetched=false;msg.remove();add(d,"p","Statement retrieval failed; use source link.","notice")}});
+      sourceLink(d,"Official statement",u.href);a.append(d)
+    }
+    return a;
+  }
+  async function observations(){
+    const wrap=el("div",null,"sources");let problems=0;
+    const intro=el("p","Latest station observations · Selected stations inside HUC8. Missing values are not zero. Accumulation periods may overlap.","meta");wrap.append(intro);
+    // Small batches to limit simultaneous public API requests.
+    for(let i=0;i<STATIONS.length;i+=4){
+      const batch=STATIONS.slice(i,i+4);const settled=await Promise.allSettled(batch.map(station));
+      settled.forEach((r,j)=>{if(r.status==="fulfilled")wrap.append(r.value);else{problems++;const a=block(batch[j][1]);add(a,"p","Latest observation unavailable.","notice");wrap.append(a)}})
+    }
+    const grid=block("Radar and snow analyses · estimated");
+    add(grid,"p","Gridded estimates are not station measurements. No basin total is calculated here.","meta");
+    sourceLink(grid,"NOAA MRMS precipitation estimates (1–72h)","https://mapservices.weather.noaa.gov/raster/rest/services/obs/mrms_qpe/ImageServer");
+    sourceLink(grid,"NOHRSC snowfall accumulation analysis","https://www.nohrsc.noaa.gov/snowfall/");
+    wrap.append(grid);
+    const states=await Promise.allSettled(["BOX","OKX"].map(pns));states.forEach((r,i)=>{if(r.status==="fulfilled")wrap.append(r.value);else{problems++;const a=block("NWS "+["BOX","OKX"][i]+" statements");add(a,"p","Statement feed unavailable.","notice");wrap.append(a)}});
+    return {wrap,status:(problems?problems+" source(s) unavailable · ":"")+"Retrieved "+lastClock.format(Date.now()),kind:problems?"error":"ok"};
+  }
+  async function loadSecondary(){
+    const active=tab,token=++secondaryToken;
+    if(active==="alerts")return;
+    secondaryRunning=true;refresh.disabled=true;secondaryStatus("Retrieving "+(active==="reports"?"storm reports":"observations")+"…","loading");
+    secondary.replaceChildren(el("p","Loading official data…","empty"));
+    try{await boundaryReady;if(!basin)throw Error("Watershed boundary unavailable");const r=await (active==="reports"?reports():observations());if(token!==secondaryToken||tab!==active)return;secondary.replaceChildren(r.wrap);secondaryStatus(r.status,r.kind)}catch(e){if(token!==secondaryToken||tab!==active)return;secondary.replaceChildren(el("p","Unable to verify this feed. Retry or consult official NWS sources.","empty"));secondaryStatus(e.message||"Source unavailable.","error")}finally{if(token===secondaryToken){secondaryRunning=false;refresh.disabled=false}}
+  }
+  function changeTab(t){
+    tab=t;++secondaryToken;secondaryRunning=false;
+    for(const button of tabs.querySelectorAll("button"))button.setAttribute("aria-pressed",String(button.dataset.tab===t));
+    const alerts=t==="alerts";list.hidden=!alerts;secondary.hidden=alerts;document.getElementById("filter-wrap").hidden=!alerts;document.getElementById("scope-wrap").hidden=!alerts;document.getElementById("report-wrap").hidden=t!=="reports";
+    if(alerts){applyScope();secondaryStatus(alertStatusText||"Retrieving alerts…",alertStatusKind);refresh.disabled=running}else{scope.textContent=t==="reports"?"Wood–Pawcatuck watershed · Preliminary event reports":"Wood–Pawcatuck watershed · Station observations & regional statements";loadSecondary()}
+  }
+  tabs.addEventListener("click",e=>{const t=e.target?.dataset?.tab;if(t&&t!==tab)changeTab(t)});
+  scopeSelect.addEventListener("change",applyScope);
+  reportHours.addEventListener("change",loadSecondary);
+
+  load();
+})();
+</script>
+</body>
+</html>
