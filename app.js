@@ -7,7 +7,7 @@ const zone='America/New_York', day=new Intl.DateTimeFormat('en-US',{timeZone:zon
  ticks=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'});
 const stamp=d=>day.format(new Date(d))+' · '+time.format(new Date(d));
 const dateValue=x=>typeof x==='string'?Date.parse(x):NaN;
-let registry,station,feed=null,analysis=null,checked=null,refreshing=false,detailKey=null,lastRenderKey='',lastSuccess=null;
+let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=null,lastRenderKey='',lastSuccess=null;
 const status=(label)=>{$('status').textContent=label;};
 function clock(){const n=Date.now();$('clock').textContent=stamp(n);if(station&&feed?.ok)render(false);}
 function hideDetails(){detailKey=null;$('details').hidden=true;$('detail-content').replaceChildren();}
@@ -20,21 +20,38 @@ function safeAlertURL(p){
  try{const url=new URL(u);if(url.origin==='https://api.weather.gov'&&url.pathname.startsWith('/alerts/'))return url.href;}catch{}
  return null;
 }
+// CAP ends is the warning end; expires is only the message validity.
+const longDay=new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'long',month:'long',day:'numeric',year:'numeric'});
+const validity=d=>longDay.format(new Date(d))+' · '+time.format(new Date(d));
+function endLabel(p){
+ if(Number.isFinite(dateValue(p.ends)))return 'until '+validity(p.ends);
+ const when=M.bullet(p.description,'WHEN').replace(/\s+/g,' ').trim();
+ return /^until further notice[.!]?$/i.test(when)?'until further notice':'end not specified by NWS';
+}
+function locationName(r){return (r.a.where||station.name).replace(/\s+/g,' ').replace(/\.$/,'');}
+function impactsExcerpt(p){
+ const raw=M.bullet(p.description,'IMPACTS').replace(/\s+/g,' ').trim();
+ if(!raw)return '';
+ // Match the opening three sentences in the approved example, preserving decimal stages.
+ const sentences=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('en-US',{granularity:'sentence'}).segment(raw)].map(x=>x.segment.trim()):[raw];
+ return sentences.slice(0,3).join(' ')+(sentences.length>3?' …':'');
+}
 function showDetails(r){
  detailKey=r.key;
  const p=r.p, parent=$('detail-content');parent.replaceChildren();
- text(parent,'strong',p.event+' — '+(r.a.where||station.name));
- text(parent,'p','Issued: '+stamp(p.sent));
- if(Number.isFinite(dateValue(p.onset))&&dateValue(p.onset)>Date.now())text(parent,'p','Forecast onset: '+stamp(p.onset));
- text(parent,'p',Number.isFinite(dateValue(p.ends))?'Hazard ends: '+stamp(p.ends):'Hazard end: not specified by NWS');
- text(parent,'p','Message valid through: '+stamp(p.expires)+' (NWS may update or replace it)');
- const what=M.bullet(p.description,'WHAT'),when=M.bullet(p.description,'WHEN'),impact=M.bullet(p.description,'IMPACTS');
- if(what)text(parent,'p','What: '+what);
- if(when)text(parent,'p','When: '+when);
- if(impact)text(parent,'p','Impacts: '+impact);
- if(p.instruction)text(parent,'p',p.instruction);
+ const head=text(parent,'div','');head.className='warning-heading';
+ text(head,'strong',p.event);
  const url=safeAlertURL(p);
- if(url){const a=text(parent,'a','Full official NWS message');a.href=url;a.target='_blank';a.rel='noopener noreferrer';}
+ if(url){
+  const link=text(head,'span',' (');link.className='bulletin-link';
+  const a=text(link,'a','View Here');const dest=new URL('bulletin.html',location.href);
+  dest.searchParams.set('alert',url);a.href=dest.href;a.target='_blank';a.rel='noopener noreferrer';link.append(document.createTextNode(')'));
+ }
+ const place=text(parent,'div','');place.className='warning-heading';
+ text(place,'strong',locationName(r));const suffix=text(place,'span',' '+endLabel(p));suffix.className='warning-end';
+ const valid=text(parent,'div','Valid through '+(Number.isFinite(dateValue(p.expires))?validity(p.expires):'not specified by NWS'));valid.className='warning-validity';
+ const impact=text(parent,'p','');impact.className='warning-impacts';
+ text(impact,'strong','Impacts: ');impact.append(document.createTextNode(impactsExcerpt(p)||'Not specified by the National Weather Service.'));
  $('details').hidden=false;
 }
 function drawTrack(records,now){
@@ -43,8 +60,32 @@ function drawTrack(records,now){
  const start=now-86400000;
  for(const r of records){const t=dateValue(r.p.sent);const b=document.createElement('button');
  b.className='dot';b.type='button';b.style.left=Math.min(100,Math.max(0,(t-start)/86400000*100))+'%';
- b.title=(t<start?'Issued before timeline · ':'')+r.p.event+' · '+stamp(t);
+ const end=endLabel(r.p);b.title=r.p.event+' '+(end==='until further notice'?'Until Further Notice':end)+'\n'+locationName(r);
  b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>showDetails(r));track.append(b);}
+}
+// Only the verified issuing office code and gauge identifier are links.
+function footerLink(parent,label,href){
+ const a=text(parent,'a',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;
+}
+function renderOffice(active=[]){
+ const container=$('source');container.replaceChildren();
+ const validOffice=x=>typeof x==='string'&&/^K[A-Z]{3}$/.test(x);
+ const offices=[...new Set(active.map(r=>r.a.v?.office).filter(validOffice))];
+ if(!offices.length&&/^[A-Z]{3}$/.test(point?.wfo||''))offices.push('K'+point.wfo);
+ offices.forEach((code,i)=>{
+  container.append(document.createTextNode(i?', ':', '));
+  footerLink(container,code,'https://www.weather.gov/'+code.slice(1).toLowerCase()+'/');
+ });
+}
+function renderGauge(){
+ const container=$('pointlink');container.replaceChildren();
+ if(point?.lid&&/^[A-Z0-9]{5}$/.test(point.lid)){
+  container.append(document.createTextNode(' · Gauge '));
+  footerLink(container,point.lid,'https://water.noaa.gov/gauges/'+encodeURIComponent(point.lid.toLowerCase()));
+ }else if(station?.org==='USGS'&&/^US\d+$/.test(station.id)){
+  // An unmatched USGS station has no verified NOAA forecast-point URL.
+  container.append(document.createTextNode(' · Gauge '+station.id.slice(2)));
+ }
 }
 function render(force){
  const now=Date.now();
@@ -53,6 +94,7 @@ function render(force){
  const key=JSON.stringify([result.state,result.unresolved,expiredSinceCheck,result.active.map(r=>r.p.id??r.p['@id']),Math.floor(now/60000)]);
  if(!force&&lastRenderKey===key)return;
  lastRenderKey=key;
+ renderOffice(result.active);
  const list=$('events');list.replaceChildren();drawTrack(result.active,now);
  if(result.state==='active'){
   for(const r of result.active){const b=document.createElement('button');b.type='button';b.className='event';
@@ -114,14 +156,10 @@ async function init(){
   if(registry.schema!==1||!Array.isArray(registry.stations)||!Array.isArray(registry.points))throw Error('Invalid registry');
   station=M.resolveGauge(requested,registry);
   if(!station){status('Gauge ID not in the verified registry. Warning status unknown.');return;}
-  const point=station.lid?registry.points.find(p=>p.lid===station.lid):null;
+  point=station.lid?registry.points.find(p=>p.lid===station.lid):null;
   // Prefer official NWPS name for NOAA: the feature layer contains truncated and duplicate labels.
   $('title').textContent=(station.org==='NOAA'&&point?'NOAA · '+point.name:station.name)+' · Impact History';
-  if(point){
-   const a=document.createElement('a');a.href='https://water.noaa.gov/gauges/'+encodeURIComponent(point.lid.toLowerCase());a.target='_blank';a.rel='noopener noreferrer';a.textContent='Gauge '+point.lid;
-   $('pointlink').append(' · ',a);
-  }
-  if(Number.isFinite(station.lat)&&Number.isFinite(station.lon)){const a=document.createElement('a');a.href='https://forecast.weather.gov/MapClick.php?lat='+encodeURIComponent(station.lat)+'&lon='+encodeURIComponent(station.lon);a.textContent='Local NWS alerts';a.target='_blank';a.rel='noopener noreferrer';$('pointlink').append(' · ',a);}
+  renderOffice();renderGauge();
   if(station.mapping!=='verified'){feed={ok:true,features:[]};render(true);return;}
   await load();setInterval(load,60000);
  }catch(e){status('Gauge registry unavailable. Current warning status unknown.');}
