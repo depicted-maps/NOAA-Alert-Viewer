@@ -3,6 +3,30 @@
 (()=>{
  const status=document.getElementById('status'),message=document.getElementById('message');
  const api='https://api.weather.gov',q=new URLSearchParams(location.search);
+ // Stay within the original EB iframe; never navigate the outer EB application.
+ // Only permit a return destination in this exact viewer directory.
+ const back=document.getElementById('back');
+ const root=new URL('./',location.href);
+ function viewerURL(value){
+  if(!value)return null;
+  try{
+   const u=new URL(value,root);
+   return u.origin===root.origin&&!u.username&&!u.password&&
+    (u.pathname===root.pathname||u.pathname===root.pathname+'index.html')?u:null;
+  }catch{return null;}
+ }
+ const ref=viewerURL(document.referrer);
+ const previous=viewerURL(q.get('return'))||ref||root;
+ back.href=previous.href;
+ back.addEventListener('click',event=>{
+  // A normal same-frame link creates a joint session-history entry.
+  // Direct/bookmarked bulletin URLs fall back to the verified viewer URL.
+  if(ref&&ref.href===previous.href&&history.length>1&&
+     !event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey){
+   event.preventDefault();history.back();
+  }
+ });
+
  function urlFor(value,kind){
   const u=new URL(value);
   if(u.origin!==api||u.username||u.password||u.search||u.hash||
