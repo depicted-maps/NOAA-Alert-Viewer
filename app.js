@@ -7,10 +7,13 @@ const zone='America/New_York', day=new Intl.DateTimeFormat('en-US',{timeZone:zon
  ticks=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'});
 const stamp=d=>day.format(new Date(d))+' · '+time.format(new Date(d));
 const dateValue=x=>typeof x==='string'?Date.parse(x):NaN;
-let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=null,lastRenderKey='',lastSuccess=null;
+let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=history.state?.alertDetailKey??null,lastRenderKey='',lastSuccess=null;
 const status=(label)=>{$('status').textContent=label;};
 function clock(){const n=Date.now();$('clock').textContent=stamp(n);if(station&&feed?.ok)render(false);}
-function hideDetails(){detailKey=null;$('details').hidden=true;$('detail-content').replaceChildren();}
+function rememberDetail(key){
+ try{history.replaceState({...history.state,alertDetailKey:key},'');}catch{}
+}
+function hideDetails(){detailKey=null;rememberDetail(null);$('details').hidden=true;$('detail-content').replaceChildren();}
 $('close').addEventListener('click',hideDetails);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideDetails();});
 function text(parent,tag,value){const n=document.createElement(tag);n.textContent=value;parent.append(n);return n;}
@@ -37,7 +40,7 @@ function impactsExcerpt(p){
  return sentences.slice(0,3).join(' ')+(sentences.length>3?' …':'');
 }
 function showDetails(r){
- detailKey=r.key;
+ detailKey=r.key;rememberDetail(r.key);
  const p=r.p, parent=$('detail-content');parent.replaceChildren();
  const head=text(parent,'div','');head.className='warning-heading';
  text(head,'strong',p.event);
@@ -45,7 +48,7 @@ function showDetails(r){
  if(url){
   const link=text(head,'span',' (');link.className='bulletin-link';
   const a=text(link,'a','View Here');const dest=new URL('bulletin.html',location.href);
-  dest.searchParams.set('alert',url);a.href=dest.href;a.target='_blank';a.rel='noopener noreferrer';link.append(document.createTextNode(')'));
+  dest.searchParams.set('alert',url);dest.searchParams.set('return',location.pathname+location.search+location.hash);a.href=dest.href;a.target='_self';link.append(document.createTextNode(')'));
  }
  const place=text(parent,'div','');place.className='warning-heading';
  text(place,'strong',locationName(r));const suffix=text(place,'span',' '+endLabel(p));suffix.className='warning-end';
