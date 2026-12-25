@@ -1,12 +1,38 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Official National Weather Service Message</title>
 <style>
-body{background:#002033;color:white;font:12pt Aptos,"Aptos Body","Segoe UI",Arial,sans-serif;margin:0}
-main{max-width:940px;margin:auto;padding:20px}h1{font-size:18pt;margin-top:0}
-a{color:#82e8e8}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;font:inherit;background:#092d40;padding:16px;border:1px solid #8eb5c3}#status{line-height:1.4}
-</style><script src="bulletin.js" defer></script></head>
-<body><main><h1>Official National Weather Service Message</h1>
+*{box-sizing:border-box}
+body{background:#002033;color:#fff;font:12pt Aptos,"Aptos Body","Segoe UI",Arial,sans-serif;margin:0}
+main{max-width:940px;margin:auto;padding:10px 16px 16px}
+.toolbar{display:flex;justify-content:flex-end;align-items:center;margin-bottom:9px}
+.back{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:5px 14px;border:2px solid #fff;border-radius:5px;color:#fff;background:#002033;font-weight:700;text-decoration:none}
+.back .arrow{font:700 30px/1 Arial,sans-serif}
+.back:hover{background:#174359}
+.back:focus-visible{outline:3px solid #00fff5;outline-offset:3px}
+.bulletin{background:#f8f6ef;color:#000;padding:16px;border:1px solid #c8c6ba;border-radius:3px}
+h1{font-size:18pt;line-height:1.2;margin:0 0 12px}
+#status{line-height:1.4;margin:0 0 12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45;font:inherit;margin:0}
+.source{margin:16px 0 0;font-size:11pt}
+.bulletin a{color:#000;text-underline-offset:2px}
+@media(max-width:480px){main{padding:8px}.bulletin{padding:12px}h1{font-size:16pt}}
+</style>
+<script src="bulletin.js?v=20261225.2" defer></script>
+</head>
+<body>
+<main>
+<nav class="toolbar" aria-label="Bulletin navigation">
+<a id="back" class="back" href="./" target="_self" aria-label="Back to alert viewer"><span class="arrow" aria-hidden="true">←</span> Back</a>
+</nav>
+<section class="bulletin" aria-labelledby="heading">
+<h1 id="heading">Official National Weather Service Message</h1>
 <p id="status" role="status">Retrieving the corresponding NWS bulletin…</p>
-<pre id="message" hidden></pre><p>Source: <a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">National Weather Service</a></p></main></body></html>
+<pre id="message" hidden></pre>
+<p class="source">Source: <a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">National Weather Service</a></p>
+</section>
+</main>
+</body></html>
