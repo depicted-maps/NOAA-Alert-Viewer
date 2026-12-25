@@ -1,4 +1,4 @@
-# NOAA Alert Viewer v1.5.1
+# NOAA Alert Viewer v1.6.0
 For the Wood-Pawcatuck Watershed FloodAware page in ArcGIS Experience Builder.
 
 ## Deploy to GitHub Pages
@@ -10,6 +10,10 @@ https://depicted-maps.github.io/NOAA-Alert-Viewer/?theme=dark
 
 This archive changes the embedded viewer, not the ArcGIS gauge selector,
 Web Scene, grid layout, or map controls. No new server or npm installation.
+
+## Version 1.6.0
+
+Hazard-colored title bands use black or white lettering selected for contrast. Official issuance time follows the issuing office. WHERE and WHEN bulletin fields are displayed when available; structured timestamps and affected areas provide fallback. Alerts and storm reports are newest first, with rolling three-hour separators. Station observations are sorted by measurement time; public information statements are sorted within each issuing office. All Alerts and report details start collapsed; RI flood warnings start expanded. Existing geographic filters and lifecycle logic are retained. Mobile tabs use a two-column layout. Live browser and Experience Builder validation remain outstanding.
 
 ## Version 1.5.1
 - Compact header: two 1 CSS-pixel yellow rules separated by 2 pixels above and below.
