@@ -1,23 +1,85 @@
-# NWS Weather Intelligence Viewer v1.2
+# NOAA Alert Viewer v1.4.1
 For the Wood–Pawcatuck Flood Aware page in ArcGIS Experience Builder.
 
 ## Deploy to GitHub Pages
-Extract this archive. Upload all four application files (index.html, spatial.js,
-pawcatuck-huc8.geojson, nws-alert-types.json) to the root of the existing
-NWS-Alert-Viewer repository; overwrite index.html and the taxonomy file if prompted.
-The README is optional. GitHub Pages must be configured for the selected branch/root.
-The existing embed URL remains https://depicted-maps.github.io/NWS-Alert-Viewer/
-if that repository and Pages configuration are in use. No keys, server-side processing,
-or npm installation required. The existing ?alert=<encoded NWS individual alert URL
-or URN> mode is preserved and displays that alert independently of location.
+Extract the archive. Upload the five files (including this updated README) to the
+root of the existing public GitHub repository NOAA-Alert-Viewer, replacing the
+previous files. Commit the changes to the Pages publishing branch (usually main).
+The existing embed address stays the same:
+https://depicted-maps.github.io/NOAA-Alert-Viewer/
+Verify the Pages build in Actions, then reload the published viewer. No new
+Experience Builder embed URL, keys, server-side processing, or npm installation
+is required. This archive does not change the ArcGIS Web Scene, its symbology,
+or its gauge layers.
+
+## Version 1.4.1 — visual refinement
+- The page canvas, alert cards, titles, Reports and Observations cards have
+  transparent backgrounds. No navy page or card fill remains.
+- Every flood alert has a continuous, fully opaque, exactly 3 CSS-pixel
+  outline on all four sides in its published NWS RGB color. No black halo,
+  shadow, colored fill, or title band. The alert name uses readable neutral
+  lettering; the official color is reserved for the outline.
+- Dark text is the default for the approved light dashboard surface.
+  For a dark dashboard surface, optionally append ?theme=dark to the embed URL
+  (or &theme=dark when a query string already exists). This switches the text
+  and control palette only, and does not alter alert colors or fill.
+  The actual background is determined by Experience Builder and the browser's
+  iframe rendering. Configure the surrounding embed surface to match the chosen
+  text palette; a cross-origin iframe cannot detect the parent's background.
+- Existing geographic filtering, official alert colors, message replacement,
+  five-minute refresh, Reports, Observations and seasonal precipitation behavior
+  are unchanged.
+
+## Version 1.4 (prior release)
+- Restores the agreed watershed heading, compact tabs, simplified alert cards,
+  and seasonal precipitation links. The uploaded GitHub repository archive
+  contained the older version 1.2 source, so the version 1.3 changes have been
+  reapplied.
+- Active Alerts now shows only explicitly named flood products. Reports and
+  Observations retain their broader weather context.
+- Verified the 15 supported NWS colors against the official WatchesWarnings
+  renderer and hazards-map table. Version 1.4.1 uses these colors exclusively
+  as three-pixel outlines.
+- Replaces older messages with their newest active versions; distinct events
+  and separately issued active geographic segments are retained. Newest first.
 
 ## Data and scope
-- **Active alerts:** NWS /alerts/active?area=RI,CT and /alerts/active?zone=ANZ235,ANZ236,
-  ANZ237,ANZ256,ANZ332. All events are accepted, including Special Weather Statements,
-  watches, warnings, advisories and other API alert categories. No event allowlist.
-  Deduplicated by official ID, sorted by urgency, severity and issue time. The national
-  alert API does not necessarily contain every forecast, outlook, or separate NWS text
-  product. No all-clear inference.
+- **Active alerts:** NWS /alerts/active?area=RI,CT and
+  /alerts/active?zone=ANZ235,ANZ236,ANZ237,ANZ256,ANZ332.
+  The explicit allowlist consists of Flood Warning, Flood Watch, Flood Advisory,
+  Flood Statement, Flash Flood Warning, Flash Flood Watch, Flash Flood Statement,
+  and Coastal Flood and Lakeshore Flood Warning, Watch, Advisory and Statement.
+  General weather alerts, including wind alerts, general Special Weather Statements,
+  Hydrologic Outlooks, and separate storm-surge products, are not displayed in Alerts.
+  This is a deliberately scoped flood viewer, not a comprehensive NWS alert service.
+  No all-clear inference.
+- **Alert lifecycle:** First deduplicate exact CAP message identifiers across both
+  feeds. A newer actual Alert/Update/Cancel with official CAP references supersedes
+  the earlier referenced messages. Apply this before filtering by type and geography.
+  As a conservative fallback, compare a single operational VTEC event (office,
+  phenomenon, significance, tracking number and UTC issuance year) only within
+  identical complete UGC area sets and H-VTEC river identifiers, where supplied.
+  Never merge on event name alone, and retain tied or distinct geographic segments.
+  CAP references handle changes to alert coverage and can span calendar years;
+  the fallback deliberately does not infer event identity across a year boundary.
+  Cancelled, wholly cancelled/upgraded VTEC records and messages past expiry or
+  event end are not shown as active. The fallback does not infer supersession
+  for unlinked messages with changed geographic segments or multiple VTEC codes.
+  Known superseded message IDs are remembered for the browser session for 14 days
+  to guard against stale-source resurrection. Unresolved links or missing event
+  identifiers are retained rather than guessed. Active cards are sorted newest first.
+  An explicitly selected ?alert=<encoded official NWS alert URL or URN> opens the
+  specified flood message, possibly historical, independently of location; a
+  non-flood selection provides an official link rather than an active card.
+  Sources: https://www.weather.gov/media/alert/CAP_v12_guide_05-16-2017.pdf
+  and https://www.weather.gov/media/alert/CAP_v12_guide_03-07-2017.pdf
+- **Color standard:** https://www.weather.gov/help-map/ matching the renderer at
+  https://mapservices.weather.noaa.gov/eventdriven/rest/services/WWA/watch_warn_adv/FeatureServer/1?f=pjson
+  (verified December 24, 2026). In particular Flash Flood Warning/Statement is
+  #8B0000, Flood Warning/Statement is #00FF00, Flood Watch/Flash Flood Watch is
+  #2E8B57, and Flood Advisory is #00FF7F. Alert borders use these exact official
+  values with neutral lettering and no fill. The actual ArcGIS scene is separate;
+  this viewer does not edit, draw, or synchronize the scene's warning polygons.
 - **Watershed:** default is USGS WBD HUC8 01100007 (Pawcatuck River).
   Geometry downloaded as WGS84 GeoJSON from USGS National Map WBD MapServer/4,
   exact geographic polygon (not the 1-ft DEM). Query:
@@ -30,7 +92,7 @@ or URN> mode is preserved and displays that alert independently of location.
   These were verified against NWS reference-map geometries, not inferred from names.
   Zone-wide warnings can relate to areas outside the basin; they are explicitly labeled
   as zone overlap. Unknown/malformed geography is retained rather than hidden and flagged.
-  The regional toggle displays the full RI/CT and nearby marine alert collections;
+  The regional toggle displays flood-only records from the RI/CT and nearby marine collections;
   marine offshore zones do not intersect the watershed. This toggle affects alerts only.
   Reference service:
   https://mapservices.weather.noaa.gov/static/rest/services/nws_reference_maps/nws_reference_map/MapServer
@@ -51,6 +113,9 @@ or URN> mode is preserved and displays that alert independently of location.
   Statements from BOX and OKX, available list entries in last 72h, are selectable
   and loaded on demand. Their full office-wide text can contain observed precipitation,
   wind and snowfall reports, but is not parsed as watershed-specific data. 
+  The Precipitation section shows Rainfall — View details year-round; Snowfall —
+  View details is shown November 1 through April 30, hidden beginning May 1 in
+  America/New_York. This does not suppress genuine weather reports.
   Gridded rainfall/snowfall are linked to official MRMS/NOHRSC analyses, not sampled
   or averaged here; no numeric basin rainfall/snowfall estimate yet. Source:
   https://www.weather.gov/documentation/services-web-api
@@ -69,10 +134,19 @@ tabs show explicit failure messages. The viewer supplements rather than replaces
 official emergency warnings, instructions and emergency management channels.
 
 ## Validation
-Tested using actual captured NWS alert collections (37 unique regional alerts, 14
-matched the watershed, including six polygon-based and eight zone-based matches).
-Tested duplicate handling, partial alert source failure, empty feed, tabs, individual
-alert link, official LSR fixture, station METAR gust fallback, and PNS listings with
-a JavaScript DOM simulation. Verified live public data-service responses, including
-Westerly airport latest observation and local storm report. Browser rendering and
-GitHub Pages/Experience Builder embedding still require a real deployed smoke test.
+Version 1.4.1 preserves the original lifecycle logic and spatial files. Checked
+JavaScript syntax, exact official-color assignments, CSS rules for transparent
+canvas/cards and four-sided 3-pixel outlines, responsive rules, and repeated
+the lifecycle and seasonal regression tests. Browser rendering inside the
+actual Experience Builder iframe still requires a deployed smoke test.
+
+Tested version 1.4 with actual captured NOAA/NWS data on December 24, 2026 and
+synthetic lifecycle regression cases, using a JavaScript DOM simulation. All 15
+allowed colors matched the official WWA renderer exactly. The captured response
+produced 10 watershed flood cards, including two distinct Flash Flood Warnings,
+and 25 regional flood cards after filtering. Tested exact-ID deduplication, CAP
+reference replacement, VTEC fallback, distinct event/zone/river segments,
+equal-time messages, cancel/upgrade, expiry, non-flood and non-actual exclusion,
+stale-source suppression of replaced messages, selected-message mode, and both
+seasonal boundaries in Eastern time. The real GitHub Pages deployment and
+Experience Builder rendering still require a smoke test.
