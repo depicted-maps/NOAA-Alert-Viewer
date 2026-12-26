@@ -17,7 +17,8 @@ h1{font-size:13px;margin:3px 0 5px;line-height:1.35}
 .dot:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}
 #events{display:flex;flex-direction:column;align-items:center;gap:3px}
 .event{font:inherit;background:transparent;color:#fff;border:3px solid #00ff00;border-radius:3px;padding:3px 7px;text-align:left;cursor:pointer;width:100%;max-width:480px}
-.event strong{color:#79ff79}
+.event strong{color:#fff}
+.event::before{content:"";display:inline-block;width:1.25em;height:1.15em;margin-right:5px;vertical-align:-0.18em;background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 44'%3E%3Cpath d='M19 4Q24 -3 29 4L46 35Q50 43 41 43H7Q-2 43 2 35Z' fill='%23FFD21A'/%3E%3Cpath d='M21 7Q24 2 27 7L42 35Q45 40 40 40H8Q3 40 6 35Z' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M24 15C27 15 27 17 26.6 20L25.7 29Q25.5 31 24 31Q22.5 31 22.3 29L21.4 20C21 17 21 15 24 15Z' fill='%23000'/%3E%3Ccircle cx='24' cy='35' r='2.1' fill='%23000'/%3E%3C/svg%3E")}
 #details{background:#002033;color:white;border:1px solid #8eb5c3;border-radius:3px;padding:7px;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;margin:5px 0}
 #details{font-family:Aptos,"Aptos Body","Segoe UI",Arial,sans-serif;font-size:12pt;line-height:1.35;white-space:normal}
 #detail-content{padding-right:23px}
@@ -32,7 +33,7 @@ a{color:#82e8e8;text-underline-offset:2px}footer{margin-top:2px}
 [hidden]{display:none!important}
 </style>
 <script src="matcher.js" defer></script>
-<script src="app.js?v=20261225.2" defer></script>
+<script src="app.js?v=20261225.3" defer></script>
 </head>
 <body>
 <main>
