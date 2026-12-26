@@ -119,7 +119,7 @@ function renderBanner(parent,r,now){
  const img=document.createElement('img');img.className='event-icon';img.src='assets/warning-triangle.png';img.alt='';img.width=20;img.height=20;
  // A missing asset must not hide the alert title or leave a broken-image glyph.
  img.addEventListener('error',()=>{img.hidden=true;});
- label.append(img);text(label,'strong',r.p.event);
+ if (r.p.event !== 'Flood Warning') img.style.visibility = 'hidden'; label.append(img); text(label,'strong',r.p.event);
  const timing=text(content,'span','');timing.className='event-timing';
  if(dateValue(r.p.onset)>dateValue(r.p.sent))timingRow(timing,'Begins',r.p.onset);
  if (r.p.event !== 'Flood Watch' || !(dateValue(r.p.onset) > dateValue(r.p.sent))) timingRow(timing,'Issued',r.p.sent);
