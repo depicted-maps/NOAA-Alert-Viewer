@@ -7,8 +7,8 @@ const zone='America/New_York', day=new Intl.DateTimeFormat('en-US',{timeZone:zon
  ticks=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'});
 const stamp=d=>day.format(new Date(d))+' · '+time.format(new Date(d));
 const dateValue=x=>typeof x==='string'?Date.parse(x):NaN;
-let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=history.state?.alertDetailKey??null,lastRenderKey='';
-const status=(label)=>{$('status').textContent=label;};
+let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=history.state?.alertDetailKey??null,lastRenderKey='',statementUnavailable=false;
+const status=(label)=>{$('status').textContent=[label,statementUnavailable?'Flood Statement status unavailable; consult NWS.':''].filter(Boolean).join(' ');};
 function clock(){const n=Date.now();$('clock').textContent=stamp(n);if(station&&feed?.ok)render(false);}
 function rememberDetail(key){
  try{history.replaceState({...history.state,alertDetailKey:key},'');}catch{}
@@ -20,12 +20,13 @@ function text(parent,tag,value){const n=document.createElement(tag);n.textConten
 function safeAlertURL(p){
  const raw=p['@id']||p.id;
  const u=String(raw||'').startsWith('urn:')?'https://api.weather.gov/alerts/'+raw:raw;
- try{const url=new URL(u);if(url.origin==='https://api.weather.gov'&&url.pathname.startsWith('/alerts/'))return url.href;}catch{}
+ try{const url=new URL(u);if(url.origin==='https://api.weather.gov'&&/^\/alerts\/[^/]+$/.test(url.pathname)&&!url.search&&!url.hash&&url.pathname!=='/alerts/active'&&url.pathname!=='/alerts/types')return url.href;}catch{}
  return null;
 }
 // CAP ends is the warning end; expires is only the message validity.
 const longDay=new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'long',month:'long',day:'numeric',year:'numeric'});
 const validity=d=>longDay.format(new Date(d))+' · '+time.format(new Date(d));
+const issued=d=>Number.isFinite(dateValue(d))?time.format(new Date(d))+', '+longDay.format(new Date(d)):'time not specified by NWS';
 function endLabel(p){
  if(Number.isFinite(dateValue(p.ends)))return 'until '+validity(p.ends);
  const when=M.bullet(p.description,'WHEN').replace(/\s+/g,' ').trim();
@@ -47,8 +48,7 @@ function showDetails(r){
  const url=safeAlertURL(p);
  if(url){
   const link=text(head,'span',' (');link.className='bulletin-link';
-  const a=text(link,'a','View Here');const dest=new URL('bulletin.html',location.href);
-  dest.searchParams.set('alert',url);dest.searchParams.set('return',location.pathname+location.search+location.hash);a.href=dest.href;a.target='_self';link.append(document.createTextNode(')'));
+  const a=text(link,'a','View Here');a.href=url;a.target='_blank';a.rel='noopener noreferrer';link.append(document.createTextNode(')'));
  }
  const place=text(parent,'div','');place.className='warning-heading';
  text(place,'strong',locationName(r));const suffix=text(place,'span',' '+endLabel(p));suffix.className='warning-end';
@@ -74,7 +74,7 @@ function drawTrack(records,now){
  const end=endLabel(r.p);b.title=r.p.event+' '+(end==='until further notice'?'Until Further Notice':end)+'\n'+locationName(r);
  b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>showDetails(r));track.append(b);}
 }
-// Only the verified issuing office code and gauge identifier are links.
+// Official resource links: one whole line per verified office and forecast point.
 function footerLink(parent,label,href){
  const a=text(parent,'a',label);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;
 }
@@ -83,36 +83,79 @@ function renderOffice(active=[]){
  const validOffice=x=>typeof x==='string'&&/^K[A-Z]{3}$/.test(x);
  const offices=[...new Set(active.map(r=>r.a.v?.office).filter(validOffice))];
  if(!offices.length&&/^[A-Z]{3}$/.test(point?.wfo||''))offices.push('K'+point.wfo);
- offices.forEach((code,i)=>{
-  container.append(document.createTextNode(i?', ':', '));
-  footerLink(container,code,'https://www.weather.gov/'+code.slice(1).toLowerCase()+'/');
- });
+ for(const code of offices)footerLink(container,'Source: NOAA National Weather Service · '+code,'https://www.weather.gov/'+code.slice(1).toLowerCase()+'/');
+ if(!offices.length)footerLink(container,'Source: NOAA National Weather Service','https://www.weather.gov/');
 }
 function renderGauge(){
  const container=$('pointlink');container.replaceChildren();
  if(point?.lid&&/^[A-Z0-9]{5}$/.test(point.lid)){
-  container.append(document.createTextNode(' · Gauge '));
-  footerLink(container,point.lid+' · View source','https://water.noaa.gov/gauges/'+encodeURIComponent(point.lid.toLowerCase()));
- }else if(station?.org==='USGS'&&/^US\d+$/.test(station.id)){
-  // An unmatched USGS station has no verified NOAA forecast-point URL.
-  container.append(document.createTextNode(' · Gauge '+station.id.slice(2)));
+  footerLink(container,'Source: NOAA National Water Prediction Service · '+point.lid,'https://water.noaa.gov/gauges/'+encodeURIComponent(point.lid.toLowerCase()));
+ }else{
+  footerLink(container,'Source: NOAA National Water Prediction Service','https://water.noaa.gov/');
  }
+}
+// An exact current NWS CAP record is safer than an office-wide "latest" FLW/FLS/FFA page.
+// Each banner links to its own alert ID, not to a different river's text product.
+const rank={'Flood Warning':0,'Flood Watch':1,'Flood Statement':2};
+function renderBanner(parent,r,now){
+ const url=safeAlertURL(r.p),b=document.createElement(url?'a':'div');
+ b.className='event'+(r.p.event==='Flood Watch'?' watch':'');
+ if(url){b.href=url;b.target='_blank';b.rel='noopener noreferrer';}
+ const label=text(b,'span','');label.className='event-name';
+ const img=document.createElement('img');img.className='event-icon';img.src='assets/warning-triangle.png';img.alt='';img.width=20;img.height=20;
+ // A missing asset must not hide the alert title or leave a broken-image glyph.
+ img.addEventListener('error',()=>{img.hidden=true;});
+ label.append(img);text(label,'strong',r.p.event);
+ const onset=dateValue(r.p.onset)>now?' · Begins '+issued(r.p.onset):'';
+ const line=text(b,'span','Issued at '+issued(r.p.sent)+onset+' · ');line.className='event-issue';
+ const detail=text(line,'span',url?'View Details':'Details unavailable');detail.className='event-detail';
+ parent.append(b);
+}
+// Supplemental Flood Statements must be separately classified by NWS as such.
+// Do not turn a routine FLS warning continuation, cancellation or watch into a third hazard.
+// Match one explicit NWSLI or a unique full WHERE name with official office/zone scope.
+function statementRecords(features,now){
+ const records=[];
+ for(const f of features){
+  const p=f.properties;
+  if(p.event!=='Flood Statement'||p.status!=='Actual')continue;
+  const all=M.vtecs(p);
+  if(all.some(v=>v.sig==='W'||v.sig==='A')||all.length>1)continue;
+  const v=all[0];
+  if(v&&v.product!=='O')continue;
+  const ids=M.hydroIds(p),where=M.bullet(p.description,'WHERE');
+  if(ids.length>1)continue;
+  const office=v?.office||((p.parameters?.AWIPSidentifier||[]).find(x=>/^FLS[A-Z]{3}$/.test(x))||'').replace(/^FLS/,'K');
+  const states=[...new Set((p.geocode?.UGC||[]).map(x=>String(x).slice(0,2)))];
+  const names=where?registry.points.filter(g=>(!office||'K'+g.wfo===office)&&(!states.length||states.includes(g.state))&&[g.name,...(g.aliases||[])].some(n=>M.normalize(n)===M.normalize(where))):[];
+  if(ids.length===1){
+   if(ids[0]!==point.lid||names.length===1&&names[0].lid!==point.lid)continue;
+  }else if(!(office||states.length)||names.length!==1||names[0].lid!==point.lid)continue;
+  if(!safeAlertURL(p))continue;
+  const a={kind:'point',lid:point.lid,where:where||point.name,v,method:ids.length?'NWSLI/H-VTEC':'unique full WHERE'};
+  records.push({key:'STATEMENT:'+M.eventKey(p,a),a,p,life:M.lifecycle(p,v,now)});
+ }
+ records.sort((a,b)=>(dateValue(b.p.sent)||0)-(dateValue(a.p.sent)||0));
+ const latest=new Map(),invalid=new Set();
+ for(const r of records){if(r.life==='invalid')invalid.add(r.key);else if(!latest.has(r.key))latest.set(r.key,r);}
+ const retired=new Set();
+ for(const r of records)for(const ref of r.p.references||[]){
+  const id=ref?.identifier||ref?.id||ref?.['@id'];
+  if(typeof id==='string')retired.add(id.replace(/^https:\/\/api\.weather\.gov\/alerts\//,''));
+ }
+ return [...latest.values()].filter(r=>!invalid.has(r.key)&&!r.p.replacedBy&&!retired.has(String(r.p.id||r.p['@id']).replace(/^https:\/\/api\.weather\.gov\/alerts\//,'')));
 }
 function render(force){
  const now=Date.now();
  const result=feed?.ok&&analysis?M.resultFor(station,analysis,now):M.dataState(station,feed,registry,now);
  const expiredSinceCheck=Boolean(analysis&&checked&&result.state==='no-match'&&M.resultFor(station,analysis,checked).active.length);
- const key=JSON.stringify([result.state,result.unresolved,expiredSinceCheck,result.active.map(r=>r.p.id??r.p['@id']),Math.floor(now/60000)]);
+ const key=JSON.stringify([result.state,result.unresolved,expiredSinceCheck,statementUnavailable,result.active.map(r=>r.p.id??r.p['@id']),Math.floor(now/60000)]);
  if(!force&&lastRenderKey===key)return;
  lastRenderKey=key;
  renderOffice(result.active);
  const list=$('events');list.replaceChildren();drawTrack(result.active,now);
  if(result.state==='active'){
-  for(const r of [...result.active].sort((a,b)=>Number(a.p.event==='Flood Watch')-Number(b.p.event==='Flood Watch'))){const b=document.createElement('button');b.type='button';b.className='event'+(r.p.event==='Flood Watch'?' watch':'');
-   const onset=dateValue(r.p.onset)>now?' · begins '+time.format(new Date(r.p.onset)):'';
-   text(b,'strong',r.p.event);b.append(document.createTextNode(' · issued '+time.format(new Date(r.p.sent))+onset+' · View details'));
-   b.addEventListener('click',()=>showDetails(r));list.append(b);
-  }
+  for(const r of [...result.active].sort((a,b)=>(rank[a.p.event]??99)-(rank[b.p.event]??99)))renderBanner(list,r,now);
   status(result.unresolved?'Some alerts could not be associated. Check NWS.':'');
  }else if(result.state==='unavailable'){
   status('Live NWS alert data unavailable. Current alert status unknown.');
@@ -123,7 +166,7 @@ function render(force){
  }else if(result.state==='uncertain'){
   status('No verified matching warning; one or more relevant messages could not be associated. Check NWS.');
  }else{
-  status('No matching active flood watch or river flood warning returned. Not an all-clear.');
+  status('No matching active flood warning, watch or gauge-specific statement returned. Not an all-clear.');
  }
  if(detailKey){const r=result.active.find(x=>x.key===detailKey);if(!r)hideDetails();else if(force)showDetails(r);}
 }
@@ -152,7 +195,7 @@ async function load(){
  try{
   const next=await fetchActive();
   // Validate/associate before committing a successful retrieval.
-  analysis=M.inspectFeed(next.features,registry,Date.now());
+  const nextAnalysis=M.inspectFeed(next.features,registry,Date.now());
   if(point&&Number.isFinite(point.lat)&&Number.isFinite(point.lon)){
    const local=await fetchActive('https://api.weather.gov/alerts/active?point='+point.lat+','+point.lon+'&event=Flood%20Watch');
    const localRecords=[];
@@ -163,10 +206,18 @@ async function load(){
     const life=M.lifecycle(p,v,Date.now());localRecords.push({key:M.eventKey(p,a),a,p,life});
    }
    localRecords.sort((a,b)=>dateValue(b.p.sent)-dateValue(a.p.sent));
-   const seen=new Set();for(const r of localRecords){if(seen.has(r.key))continue;seen.add(r.key);analysis.records=analysis.records.filter(x=>x.key!==r.key);if(r.life==='invalid')analysis.invalid.push(r);else analysis.records.push(r);}
+   const seen=new Set();for(const r of localRecords){if(seen.has(r.key))continue;seen.add(r.key);nextAnalysis.records=nextAnalysis.records.filter(x=>x.key!==r.key);if(r.life==='invalid')nextAnalysis.invalid.push(r);else nextAnalysis.records.push(r);}
   }
-  feed=next;checked=Date.now();
- }catch(e){feed={ok:false};analysis=null;checked=null;hideDetails();}
+  statementUnavailable=false;
+  if(point){
+   try{
+    const url=new URL(M.FEED);url.searchParams.set('event','Flood Statement');
+    const statements=await fetchActive(url.href);
+    nextAnalysis.records.push(...statementRecords(statements.features,Date.now()));
+   }catch{statementUnavailable=true;}
+  }
+  analysis=nextAnalysis;feed=next;checked=Date.now();
+ }catch(e){feed={ok:false};analysis=null;checked=null;statementUnavailable=false;hideDetails();}
  finally{refreshing=false;render(true);}
 }
 async function init(){
