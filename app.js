@@ -301,7 +301,7 @@ async function init(){
  const requested=q.get('gauge');
  if(!requested){status('Gauge ID required. Select a river gauge in Experience Builder.');return;}
  try{registry=await fetchJSON(new URL('gauge-registry.json',location.href).href);
-  if(registry.schema!==1||!Array.isArray(registry.stations)||!Array.isArray(registry.points))throw Error('Invalid registry');
+  $('title').textContent=gaugeHeading()+' Timeline';
   station=M.resolveGauge(requested,registry);
   if(!station){status('Gauge ID not in the verified registry. Warning status unknown.');return;}
   point=station.lid?registry.points.find(p=>p.lid===station.lid):null;
