@@ -67,12 +67,13 @@ function findWhere(p,index,scope){
   return {where,candidates:relaxed,method:'unique full stream/locality (at/near only) + forecast office/zone scope'};
 }
 function association(f,index){
-  const p=f.properties||{},all=vtecs(p),v=all.find(x=>x.product==='O'&&x.phenom==='FL'&&x.sig==='W');
-  if(p.event!=='Flood Warning'||p.status!=='Actual')return {kind:'excluded'};
+  const p=f.properties||{},all=vtecs(p),v=all.find(x=>x.product==='O'&&x.phenom==='FL'&&x.sig===(p.event==='Flood Watch'?'A':'W'));
+  if(!['Flood Warning','Flood Watch'].includes(p.event)||p.status!=='Actual')return {kind:'excluded'};
   // Area flood warnings are not a station forecast. Unknown VTEC phenom cannot be treated as FL.
   if(all.length&&!v)return {kind:'area-or-other'};
   const scope=scopeOf(p,v),ids=hydroIds(p),w=findWhere(p,index,scope);
-  if(all.filter(x=>x.product==='O'&&x.phenom==='FL'&&x.sig==='W').length>1)return {kind:'unresolved',scope,where:w.where,reason:'multiple forecast events',v:null};
+  if(p.event==='Flood Watch'&&!ids.length&&!w.candidates.length)return {kind:'area-or-other'};
+  if(all.filter(x=>x.product==='O'&&x.phenom==='FL'&&x.sig===(p.event==='Flood Watch'?'A':'W')).length>1)return {kind:'unresolved',scope,where:w.where,reason:'multiple forecast events',v:null};
   if(ids.length>1)return {kind:'unresolved',scope,where:w.where,reason:'multiple hydrologic IDs',v};
   if(ids.length===1){
     if(w.candidates.length===1&&w.candidates[0]!==ids[0])return {kind:'unresolved',scope,where:w.where,reason:'conflicting ID and WHERE',v};
