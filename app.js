@@ -122,7 +122,7 @@ function renderBanner(parent,r,now){
  label.append(img);text(label,'strong',r.p.event);
  const timing=text(content,'span','');timing.className='event-timing';
  if(dateValue(r.p.onset)>dateValue(r.p.sent))timingRow(timing,'Begins',r.p.onset);
- timingRow(timing,'Issued',r.p.sent);
+ if (r.p.event !== 'Flood Watch' || !(dateValue(r.p.onset) > dateValue(r.p.sent))) timingRow(timing,'Issued',r.p.sent);
  const detail=text(content,'span',url?'View Details':'Details unavailable');detail.className='event-detail';
  parent.append(b);
 }
