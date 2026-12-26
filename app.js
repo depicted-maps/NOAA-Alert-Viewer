@@ -70,7 +70,7 @@ function drawTrack(records,now){
   s.className='tick';s.style.left=(tickTime-start)/86400000*100+'%';
  }
  for(const r of records){const t=dateValue(r.p.sent);const b=document.createElement('button');
- b.className='dot';b.type='button';b.style.left=Math.min(100,Math.max(0,(t-start)/86400000*100))+'%';
+ b.className='dot'+(r.p.event==='Flood Watch'?' watch':'');b.type='button';b.style.left=Math.min(100,Math.max(0,(t-start)/86400000*100))+'%';
  const end=endLabel(r.p);b.title=r.p.event+' '+(end==='until further notice'?'Until Further Notice':end)+'\n'+locationName(r);
  b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>showDetails(r));track.append(b);}
 }
@@ -92,7 +92,7 @@ function renderGauge(){
  const container=$('pointlink');container.replaceChildren();
  if(point?.lid&&/^[A-Z0-9]{5}$/.test(point.lid)){
   container.append(document.createTextNode(' · Gauge '));
-  footerLink(container,point.lid,'https://water.noaa.gov/gauges/'+encodeURIComponent(point.lid.toLowerCase()));
+  footerLink(container,point.lid+' · View source','https://water.noaa.gov/gauges/'+encodeURIComponent(point.lid.toLowerCase()));
  }else if(station?.org==='USGS'&&/^US\d+$/.test(station.id)){
   // An unmatched USGS station has no verified NOAA forecast-point URL.
   container.append(document.createTextNode(' · Gauge '+station.id.slice(2)));
@@ -108,14 +108,14 @@ function render(force){
  renderOffice(result.active);
  const list=$('events');list.replaceChildren();drawTrack(result.active,now);
  if(result.state==='active'){
-  for(const r of result.active){const b=document.createElement('button');b.type='button';b.className='event';
+  for(const r of [...result.active].sort((a,b)=>Number(a.p.event==='Flood Watch')-Number(b.p.event==='Flood Watch'))){const b=document.createElement('button');b.type='button';b.className='event'+(r.p.event==='Flood Watch'?' watch':'');
    const onset=dateValue(r.p.onset)>now?' · begins '+time.format(new Date(r.p.onset)):'';
    text(b,'strong',r.p.event);b.append(document.createTextNode(' · issued '+time.format(new Date(r.p.sent))+onset+' · View details'));
    b.addEventListener('click',()=>showDetails(r));list.append(b);
   }
-  status(result.active.length+' verified active river flood warning'+(result.active.length===1?'':'s')+(result.unresolved?' · Some alerts could not be associated.':''));
+  status(result.unresolved?'Some alerts could not be associated. Check NWS.':'');
  }else if(result.state==='unavailable'){
-  status('Live NWS alert data unavailable. Current warning status unknown.');
+  status('Live NWS alert data unavailable. Current alert status unknown.');
  }else if(result.state==='unmapped'){
   status(station?.mapping==='not_found'?'No official NOAA forecast-point link returned for this USGS gauge. Warning status not established.':'Gauge forecast-point identity unavailable. Warning status unknown.');
  }else if(expiredSinceCheck){
@@ -123,10 +123,10 @@ function render(force){
  }else if(result.state==='uncertain'){
   status('No verified matching warning; one or more relevant messages could not be associated. Check NWS.');
  }else{
-  status('No matching active river flood warning returned. Not an all-clear.');
+  status('No matching active flood watch or river flood warning returned. Not an all-clear.');
  }
  if(detailKey){const r=result.active.find(x=>x.key===detailKey);if(!r)hideDetails();else if(force)showDetails(r);}
- $('checked').textContent=result.state==='unavailable'?(lastSuccess?'Last successful retrieval: '+stamp(lastSuccess):'No successful live retrieval'):(checked?'Checked '+stamp(checked):'');
+ $('checked').textContent=result.state==='unavailable'?(lastSuccess?'Last successful retrieval: '+stamp(lastSuccess):'No successful live retrieval'):(checked?'As of: '+validity(checked):'');
 }
 async function fetchJSON(url){
  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
@@ -134,8 +134,8 @@ async function fetchJSON(url){
   if(!response.ok)throw Error('HTTP '+response.status);return await response.json();
  }finally{clearTimeout(timer);}
 }
-async function fetchActive(){
- let next=M.FEED,features=[],visited=new Set();
+async function fetchActive(initial=M.FEED){
+ let next=initial,features=[],visited=new Set();
  for(let page=0;next&&page<25;page++){
   const url=new URL(next);
   if(url.origin!=='https://api.weather.gov'||!/^\/alerts(?:\/active)?$/.test(url.pathname)||visited.has(url.href))throw Error('Invalid pagination');
@@ -154,6 +154,18 @@ async function load(){
   const next=await fetchActive();
   // Validate/associate before committing a successful retrieval.
   analysis=M.inspectFeed(next.features,registry,Date.now());
+  if(point&&Number.isFinite(point.lat)&&Number.isFinite(point.lon)){
+   const local=await fetchActive('https://api.weather.gov/alerts/active?point='+point.lat+','+point.lon+'&event=Flood%20Watch');
+   const localRecords=[];
+   for(const f of local.features){const p=f.properties;if(p.event!=='Flood Watch'||p.status!=='Actual')continue;
+    const ids=M.hydroIds(p);if(ids.length&&!ids.includes(point.lid))continue;
+    const v=M.vtecs(p).find(x=>x.product==='O'&&x.sig==='A');
+    const a={kind:'point',lid:point.lid,where:point.name,v,method:'NWS geographic point query'};
+    const life=M.lifecycle(p,v,Date.now());localRecords.push({key:M.eventKey(p,a),a,p,life});
+   }
+   localRecords.sort((a,b)=>dateValue(b.p.sent)-dateValue(a.p.sent));
+   const seen=new Set();for(const r of localRecords){if(seen.has(r.key))continue;seen.add(r.key);analysis.records=analysis.records.filter(x=>x.key!==r.key);if(r.life==='invalid')analysis.invalid.push(r);else analysis.records.push(r);}
+  }
   feed=next;checked=Date.now();lastSuccess=checked;
  }catch(e){feed={ok:false};analysis=null;checked=null;hideDetails();}
  finally{refreshing=false;render(true);}
@@ -169,11 +181,11 @@ async function init(){
   if(!station){status('Gauge ID not in the verified registry. Warning status unknown.');return;}
   point=station.lid?registry.points.find(p=>p.lid===station.lid):null;
   // Prefer official NWPS name for NOAA: the feature layer contains truncated and duplicate labels.
-  $('title').textContent=(station.org==='NOAA'&&point?'NOAA · '+point.name:station.name)+' · Impact History';
+  $('title').textContent=(point?point.name:station.name);
   renderOffice();renderGauge();
   if(station.mapping!=='verified'){feed={ok:true,features:[]};render(true);return;}
   await load();setInterval(load,60000);
- }catch(e){status('Gauge registry unavailable. Current warning status unknown.');}
+ }catch(e){status('Gauge registry unavailable. Current alert status unknown.');}
 }
 init();
 })();
