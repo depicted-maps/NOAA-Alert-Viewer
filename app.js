@@ -7,10 +7,13 @@ const zone='America/New_York', day=new Intl.DateTimeFormat('en-US',{timeZone:zon
  ticks=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'});
 const stamp=d=>day.format(new Date(d))+' · '+time.format(new Date(d));
 const dateValue=x=>typeof x==='string'?Date.parse(x):NaN;
-let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=null,lastRenderKey='',lastSuccess=null;
+let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=history.state?.alertDetailKey??null,lastRenderKey='',lastSuccess=null;
 const status=(label)=>{$('status').textContent=label;};
 function clock(){const n=Date.now();$('clock').textContent=stamp(n);if(station&&feed?.ok)render(false);}
-function hideDetails(){detailKey=null;$('details').hidden=true;$('detail-content').replaceChildren();}
+function rememberDetail(key){
+ try{history.replaceState({...history.state,alertDetailKey:key},'');}catch{}
+}
+function hideDetails(){detailKey=null;rememberDetail(null);$('details').hidden=true;$('detail-content').replaceChildren();}
 $('close').addEventListener('click',hideDetails);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideDetails();});
 function text(parent,tag,value){const n=document.createElement(tag);n.textContent=value;parent.append(n);return n;}
@@ -37,7 +40,7 @@ function impactsExcerpt(p){
  return sentences.slice(0,3).join(' ')+(sentences.length>3?' …':'');
 }
 function showDetails(r){
- detailKey=r.key;
+ detailKey=r.key;rememberDetail(r.key);
  const p=r.p, parent=$('detail-content');parent.replaceChildren();
  const head=text(parent,'div','');head.className='warning-heading';
  text(head,'strong',p.event);
@@ -45,7 +48,7 @@ function showDetails(r){
  if(url){
   const link=text(head,'span',' (');link.className='bulletin-link';
   const a=text(link,'a','View Here');const dest=new URL('bulletin.html',location.href);
-  dest.searchParams.set('alert',url);a.href=dest.href;a.target='_blank';a.rel='noopener noreferrer';link.append(document.createTextNode(')'));
+  dest.searchParams.set('alert',url);dest.searchParams.set('return',location.pathname+location.search+location.hash);a.href=dest.href;a.target='_self';link.append(document.createTextNode(')'));
  }
  const place=text(parent,'div','');place.className='warning-heading';
  text(place,'strong',locationName(r));const suffix=text(place,'span',' '+endLabel(p));suffix.className='warning-end';
@@ -56,8 +59,16 @@ function showDetails(r){
 }
 function drawTrack(records,now){
  const track=$('track');track.replaceChildren();
- for(let i=0;i<=4;i++){const s=text(track,'span',i===0?'24h ago':i===4?'Now':ticks.format(new Date(now-(4-i)*6*3600000)));s.className='tick';s.style.left=i*25+'%';}
  const start=now-86400000;
+ // Snap the three interior tick marks to real half-hour boundaries, while
+ // preserving the exact rolling 24-hour extent and warning issue positions.
+ const halfHour=30*60000;
+ const alignedNow=Math.floor(now/halfHour)*halfHour;
+ for(let i=0;i<=4;i++){
+  const tickTime=i===0?start:i===4?now:alignedNow-(4-i)*6*3600000;
+  const s=text(track,'span',i===0?'24h ago':i===4?'Now':ticks.format(new Date(tickTime)));
+  s.className='tick';s.style.left=(tickTime-start)/86400000*100+'%';
+ }
  for(const r of records){const t=dateValue(r.p.sent);const b=document.createElement('button');
  b.className='dot';b.type='button';b.style.left=Math.min(100,Math.max(0,(t-start)/86400000*100))+'%';
  const end=endLabel(r.p);b.title=r.p.event+' '+(end==='until further notice'?'Until Further Notice':end)+'\n'+locationName(r);
