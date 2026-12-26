@@ -91,7 +91,7 @@ function openBulletinPopup(r){
   const attribution = add(main,'div','Bulletin Provided by NOAA National Weather Service (NWS) for Public Awareness');
 attribution.style.fontSize = '18px';
 attribution.style.textAlign = 'center';
-attribution.style.fontWeight = '400';
+attribution.style.fontWeight = '600';
 attribution.style.marginBottom = '24px';
   add(main,'div',[p.urgency,p.status,p.severity].map(v=>v||'Unknown').join(' / '),'meta');
   add(main,'h1',p.event);
