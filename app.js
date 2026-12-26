@@ -26,7 +26,20 @@ function safeAlertURL(p){
 // CAP ends is the warning end; expires is only the message validity.
 const longDay=new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'long',month:'long',day:'numeric',year:'numeric'});
 const validity=d=>longDay.format(new Date(d))+' · '+time.format(new Date(d));
-const issued=d=>Number.isFinite(dateValue(d))?time.format(new Date(d))+', '+longDay.format(new Date(d)):'time not specified by NWS';
+const weekday=new Intl.DateTimeFormat('en-US',{timeZone:zone,weekday:'long'});
+const calendarDate=new Intl.DateTimeFormat('en-US',{timeZone:zone,month:'long',day:'numeric',year:'numeric'});
+function timingRow(parent,label,value){
+ const row=text(parent,'span','');row.className='event-time-row';
+ text(row,'span',label).className='event-time-label';
+ const d=dateValue(value);
+ if(Number.isFinite(d)){
+  text(row,'span',weekday.format(new Date(d))).className='event-weekday';
+  text(row,'span',time.format(new Date(d))).className='event-time';
+  text(row,'span',calendarDate.format(new Date(d))).className='event-date';
+ }else{
+  text(row,'span','Not specified');text(row,'span','');text(row,'span','').className='event-date';
+ }
+}
 function endLabel(p){
  if(Number.isFinite(dateValue(p.ends)))return 'until '+validity(p.ends);
  const when=M.bullet(p.description,'WHEN').replace(/\s+/g,' ').trim();
@@ -101,14 +114,16 @@ function renderBanner(parent,r,now){
  const url=safeAlertURL(r.p),b=document.createElement(url?'a':'div');
  b.className='event'+(r.p.event==='Flood Watch'?' watch':'');
  if(url){b.href=url;b.target='_blank';b.rel='noopener noreferrer';}
- const label=text(b,'span','');label.className='event-name';
+ const content=text(b,'span','');content.className='event-content';
+ const label=text(content,'span','');label.className='event-name';
  const img=document.createElement('img');img.className='event-icon';img.src='assets/warning-triangle.png';img.alt='';img.width=20;img.height=20;
  // A missing asset must not hide the alert title or leave a broken-image glyph.
  img.addEventListener('error',()=>{img.hidden=true;});
  label.append(img);text(label,'strong',r.p.event);
- const onset=dateValue(r.p.onset)>now?' · Begins '+issued(r.p.onset):'';
- const line=text(b,'span','Issued at '+issued(r.p.sent)+onset+' · ');line.className='event-issue';
- const detail=text(line,'span',url?'View Details':'Details unavailable');detail.className='event-detail';
+ const timing=text(content,'span','');timing.className='event-timing';
+ if(dateValue(r.p.onset)>dateValue(r.p.sent))timingRow(timing,'Begins',r.p.onset);
+ timingRow(timing,'Issued',r.p.sent);
+ const detail=text(content,'span',url?'View Details':'Details unavailable');detail.className='event-detail';
  parent.append(b);
 }
 // Supplemental Flood Statements must be separately classified by NWS as such.
@@ -220,6 +235,25 @@ async function load(){
  }catch(e){feed={ok:false};analysis=null;checked=null;statementUnavailable=false;hideDetails();}
  finally{refreshing=false;render(true);}
 }
+// Public-facing name is presentation data only. Never use it to resolve alerts.
+const NAME_SERVICE='https://services5.arcgis.com/NxeeqH1IK7OVfjPU/arcgis/rest/services/DEMO___StreamGaugesLive/FeatureServer/2/query';
+const publicName=v=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=500?v.trim():null;
+function gaugeHeading(){return publicName(station.publicName)||(point?point.name:station.name.replace(/^(?:NOAA|USGS)\s*-\s*/i,''));}
+async function refreshPublicName(){
+ const selected=station;
+ // The registry ID is canonical; whitelist before constructing the ArcGIS SQL filter.
+ if(!/^(?:NWS[A-Z0-9]{5}|US\d+)$/.test(selected.id))return;
+ const url=new URL(NAME_SERVICE);
+ url.search=new URLSearchParams({f:'json',where:"stationid = '"+selected.id+"'",outFields:'stationid,Public_Name',returnGeometry:'false'}).toString();
+ try{
+  const data=await fetchJSON(url.href);
+  if(data.error||data.exceededTransferLimit||!Array.isArray(data.features)||data.features.length!==1)return;
+  const a=data.features[0]?.attributes;
+  if(a?.stationid!==selected.id||station!==selected)return;
+  // Blank live value intentionally falls back to the canonical gauge name.
+  $('title').textContent=publicName(a.Public_Name)||(point?point.name:selected.name.replace(/^(?:NOAA|USGS)\s*-\s*/i,''));
+ }catch{/* Keep the cached/public or canonical title; NOAA alert retrieval is independent. */}
+}
 async function init(){
  clock();setInterval(clock,1000);drawTrack([],Date.now());
  if(q.get('demo')==='1'){status('Demonstration mode — no live warnings shown.');return;}
@@ -230,11 +264,11 @@ async function init(){
   station=M.resolveGauge(requested,registry);
   if(!station){status('Gauge ID not in the verified registry. Warning status unknown.');return;}
   point=station.lid?registry.points.find(p=>p.lid===station.lid):null;
-  // Prefer official NWPS name for NOAA: the feature layer contains truncated and duplicate labels.
-  $('title').textContent=(point?point.name:station.name);
+  $('title').textContent=gaugeHeading();
+  void refreshPublicName();
   renderOffice();renderGauge();
   if(station.mapping!=='verified'){feed={ok:true,features:[]};render(true);return;}
-  await load();setInterval(load,60000);
+  await load();setInterval(()=>{void refreshPublicName();return load();},60000);
  }catch(e){status('Gauge registry unavailable. Current alert status unknown.');}
 }
 init();
