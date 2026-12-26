@@ -7,7 +7,7 @@ const zone='America/New_York', day=new Intl.DateTimeFormat('en-US',{timeZone:zon
  ticks=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'});
 const stamp=d=>day.format(new Date(d))+' · '+time.format(new Date(d));
 const dateValue=x=>typeof x==='string'?Date.parse(x):NaN;
-let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=history.state?.alertDetailKey??null,lastRenderKey='',statementUnavailable=false;
+let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=null,lastRenderKey='',statementUnavailable=false;
 const status=(label)=>{$('status').textContent=[label,statementUnavailable?'Flood Statement status unavailable; consult NWS.':''].filter(Boolean).join(' ');};
 function clock(){const n=Date.now();$('clock').textContent=stamp(n);if(station&&feed?.ok)render(false);}
 function rememberDetail(key){
@@ -70,6 +70,43 @@ function showDetails(r){
  text(impact,'strong','Impacts: ');impact.append(document.createTextNode(impactsExcerpt(p)||'Not specified by the National Weather Service.'));
  $('details').hidden=false;
 }
+// Open only the selected alert in an independent, human-readable window.
+function openBulletinPopup(r){
+ const p=r.p;
+ const width=Math.min(850,screen.availWidth),height=Math.min(700,screen.availHeight);
+ const left=Math.max(0,Math.round((screen.availWidth-width)/2)),top=Math.max(0,Math.round((screen.availHeight-height)/2));
+ let w;
+ try{w=window.open('','_blank',`popup,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`);}catch{return;}
+ if(!w)return; // Existing banner and resource links remain available.
+ try{
+  w.opener=null;
+  const d=w.document;
+  d.open();d.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NWS bulletin</title></head><body></body></html>');d.close();
+  d.title=p.event+' — NWS bulletin';
+  const add=(parent,tag,value,cls)=>{const n=d.createElement(tag);if(value!=null)n.textContent=value;if(cls)n.className=cls;parent.append(n);return n;};
+  add(d.head,'style',`*{box-sizing:border-box}body{margin:0;background:#fff;color:#606060;font:18px/1.5 Arial,sans-serif}main{padding:32px;max-width:900px;margin:auto}h1{font-size:40px;font-weight:400;color:#333;line-height:1.15;margin:20px 0 8px}.meta,.dates{color:#666}.dates{margin:0 0 18px}.bulletin{background:#eee;padding:22px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}dl{display:grid;grid-template-columns:90px 1fr;gap:8px;margin:24px 0}dt{font-weight:bold}dd{margin:0;overflow-wrap:anywhere}a{color:#0078c8;text-decoration:none}a:hover{text-decoration:underline}footer{text-align:right;margin-top:28px}button{background:white;color:#333;border:1px solid #ccc;border-radius:3px;padding:12px 36px;font:inherit;cursor:pointer}small{font-size:12px;color:#666} @media(max-width:500px){main{padding:16px}h1{font-size:32px}.bulletin{padding:14px}}`);
+  const main=add(d.body,'main');
+  const fmt=new Intl.DateTimeFormat('en-US',{timeZone:zone,month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
+  const when=v=>Number.isFinite(dateValue(v))?fmt.format(new Date(v)):'Not specified';
+  add(main,'small','NWS information reproduced by an independent viewer.');
+  add(main,'div',[p.urgency,p.status,p.severity].map(v=>v||'Unknown').join(' / '),'meta');
+  add(main,'h1',p.event);
+  add(main,'p','Begins: '+when(p.onset||p.effective)+' · Ends: '+(Number.isFinite(dateValue(p.ends))?when(p.ends):endLabel(p)),'dates');
+  add(main,'p','Message expires: '+when(p.expires),'dates');
+  add(main,'div',[p.description,p.instruction].filter(v=>typeof v==='string'&&v.trim()).join('\n\n')||'Bulletin text unavailable. Consult the National Weather Service.','bulletin');
+  const dl=add(main,'dl');add(dl,'dt','Sender');const sender=add(dl,'dd');
+  const link=(parent,label,url)=>{const a=add(parent,'a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
+  const office=r.a?.v?.office;
+  if(/^K[A-Z]{3}$/.test(office||''))link(sender,p.senderName||office,'https://www.weather.gov/'+office.slice(1).toLowerCase()+'/');else sender.textContent=p.senderName||'National Weather Service';
+  add(dl,'dt','Sent');add(dl,'dd',when(p.sent));
+  const alerts=new URL('https://forecast.weather.gov/showsigwx.php');
+  alerts.search=new URLSearchParams({warnzone:'RIZ006',warncounty:'RIC009',firewxzone:'RIZ006',local_place1:'Slocum RI',product1:p.event,lat:'41.5242',lon:'-71.5409'}).toString();
+  link(main,'View all watches, warnings and advisories',alerts.href);
+  const footer=add(main,'footer');const ok=add(footer,'button','OK');ok.type='button';ok.addEventListener('click',()=>w.close());
+  d.addEventListener('keydown',e=>{if(e.key==='Escape')w.close();});
+  w.focus();
+ }catch(e){try{w.close();}catch{}}
+}
 function drawTrack(records,now){
  const track=$('track');track.replaceChildren();
  const start=now-86400000;
@@ -85,7 +122,7 @@ function drawTrack(records,now){
  for(const r of records){const t=dateValue(r.p.sent);const b=document.createElement('button');
  b.className='dot'+(r.p.event==='Flood Watch'?' watch':'');b.type='button';b.style.left=Math.min(100,Math.max(0,(t-start)/86400000*100))+'%';
  const end=endLabel(r.p);b.title=r.p.event+' '+(end==='until further notice'?'Until Further Notice':end)+'\n'+locationName(r);
- b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>showDetails(r));track.append(b);}
+ b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>openBulletinPopup(r));track.append(b);}
 }
 // Official resource links: one whole line per verified office and forecast point.
 function footerLink(parent,label,href){
