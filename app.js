@@ -88,7 +88,11 @@ function openBulletinPopup(r){
   const main=add(d.body,'main');
   const fmt=new Intl.DateTimeFormat('en-US',{timeZone:zone,month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZoneName:'short'});
   const when=v=>Number.isFinite(dateValue(v))?fmt.format(new Date(v)):'Not specified';
-  add(main,'small','NWS information reproduced by an independent viewer.');
+  const attribution = add(main,'div','Bulletin Provided by NOAA National Weather Service (NWS) for Public Awareness');
+attribution.style.fontSize = '18px';
+attribution.style.textAlign = 'center';
+attribution.style.fontWeight = '400';
+attribution.style.marginBottom = '24px';
   add(main,'div',[p.urgency,p.status,p.severity].map(v=>v||'Unknown').join(' / '),'meta');
   add(main,'h1',p.event);
   add(main,'p','Begins: '+when(p.onset||p.effective)+' · Ends: '+(Number.isFinite(dateValue(p.ends))?when(p.ends):endLabel(p)),'dates');
