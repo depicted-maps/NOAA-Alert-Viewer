@@ -222,6 +222,13 @@ function render(force){
  }else if(result.state==='uncertain'){
   status('No verified matching warning; one or more relevant messages could not be associated. Check NWS.');
  }else{
+  if(result.state==='no-match'&&feed?.ok&&analysis&&checked&&!result.unresolved&&!statementUnavailable&&station?.mapping==='verified'&&result.active.length===0){
+   const bar=text(list,'a','No Active Flood Watches or Warnings');
+   bar.className='event';
+   bar.href='https://www.weather.gov/box/';bar.target='_blank';bar.rel='noopener noreferrer';
+   bar.title='Visit the NWS Boston/Norton Forecast Office (KBOX)';
+   Object.assign(bar.style,{background:'#3C3C3C',borderColor:'#3C3C3C',color:'#FFFFFF',textAlign:'center',justifyContent:'center',alignItems:'center',fontSize:'12px',fontWeight:'400',textDecoration:'none'});
+  }
   status('No matching active flood warning, watch or gauge-specific statement returned. Not an all-clear.');
  }
  if(detailKey){const r=result.active.find(x=>x.key===detailKey);if(!r)hideDetails();else if(force)showDetails(r);}
@@ -292,7 +299,7 @@ async function refreshPublicName(){
   const a=data.features[0]?.attributes;
   if(a?.stationid!==selected.id||station!==selected)return;
   // Blank live value intentionally falls back to the canonical gauge name.
-  $('title').textContent=publicName(a.Public_Name)||(point?point.name:selected.name.replace(/^(?:NOAA|USGS)\s*-\s*/i,''));
+  $('title').textContent=(publicName(a.Public_Name)||(point?point.name:selected.name.replace(/^(?:NOAA|USGS)\s*-\s*/i,'')))+' Timeline';
  }catch{/* Keep the cached/public or canonical title; NOAA alert retrieval is independent. */}
 }
 async function init(){
@@ -301,11 +308,10 @@ async function init(){
  const requested=q.get('gauge');
  if(!requested){status('Gauge ID required. Select a river gauge in Experience Builder.');return;}
  try{registry=await fetchJSON(new URL('gauge-registry.json',location.href).href);
-  $('title').textContent=gaugeHeading()+' Timeline';
   station=M.resolveGauge(requested,registry);
   if(!station){status('Gauge ID not in the verified registry. Warning status unknown.');return;}
   point=station.lid?registry.points.find(p=>p.lid===station.lid):null;
-  $('title').textContent=gaugeHeading();
+  $('title').textContent=gaugeHeading()+' Timeline';
   void refreshPublicName();
   renderOffice();renderGauge();
   if(station.mapping!=='verified'){feed={ok:true,features:[]};render(true);return;}
