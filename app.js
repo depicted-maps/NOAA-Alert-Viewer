@@ -7,7 +7,7 @@ const zone='America/New_York', day=new Intl.DateTimeFormat('en-US',{timeZone:zon
  ticks=new Intl.DateTimeFormat('en-US',{timeZone:zone,hour:'numeric',minute:'2-digit'});
 const stamp=d=>day.format(new Date(d))+' · '+time.format(new Date(d));
 const dateValue=x=>typeof x==='string'?Date.parse(x):NaN;
-let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=history.state?.alertDetailKey??null,lastRenderKey='',lastSuccess=null;
+let registry,station,point,feed=null,analysis=null,checked=null,refreshing=false,detailKey=history.state?.alertDetailKey??null,lastRenderKey='';
 const status=(label)=>{$('status').textContent=label;};
 function clock(){const n=Date.now();$('clock').textContent=stamp(n);if(station&&feed?.ok)render(false);}
 function rememberDetail(key){
@@ -126,7 +126,6 @@ function render(force){
   status('No matching active flood watch or river flood warning returned. Not an all-clear.');
  }
  if(detailKey){const r=result.active.find(x=>x.key===detailKey);if(!r)hideDetails();else if(force)showDetails(r);}
- $('checked').textContent=result.state==='unavailable'?(lastSuccess?'Last successful retrieval: '+stamp(lastSuccess):'No successful live retrieval'):(checked?'As of: '+validity(checked):'');
 }
 async function fetchJSON(url){
  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),15000);
@@ -166,7 +165,7 @@ async function load(){
    localRecords.sort((a,b)=>dateValue(b.p.sent)-dateValue(a.p.sent));
    const seen=new Set();for(const r of localRecords){if(seen.has(r.key))continue;seen.add(r.key);analysis.records=analysis.records.filter(x=>x.key!==r.key);if(r.life==='invalid')analysis.invalid.push(r);else analysis.records.push(r);}
   }
-  feed=next;checked=Date.now();lastSuccess=checked;
+  feed=next;checked=Date.now();
  }catch(e){feed={ok:false};analysis=null;checked=null;hideDetails();}
  finally{refreshing=false;render(true);}
 }
