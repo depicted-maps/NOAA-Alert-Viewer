@@ -1,0 +1,289 @@
+{
+  "retrievedUtc": "2026-12-26T14:25:47+00:00",
+  "warning": {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.129475cdca43550fbadd345613bdb2721dba6dcc.007.1",
+    "type": "Feature",
+    "geometry": {
+      "type": "Polygon",
+      "coordinates": [
+        [
+          [
+            -71.89,
+            41.34
+          ],
+          [
+            -71.88,
+            41.44
+          ],
+          [
+            -71.77,
+            41.46
+          ],
+          [
+            -71.74,
+            41.35
+          ],
+          [
+            -71.89,
+            41.34
+          ]
+        ]
+      ]
+    },
+    "properties": {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.129475cdca43550fbadd345613bdb2721dba6dcc.007.1",
+      "@type": "wx:Alert",
+      "id": "urn:oid:2.49.0.1.840.0.129475cdca43550fbadd345613bdb2721dba6dcc.007.1",
+      "areaDesc": "New London, CT; Washington, RI",
+      "geocode": {
+        "SAME": [
+          "009011",
+          "044009"
+        ],
+        "UGC": [
+          "CTC011",
+          "RIC009"
+        ]
+      },
+      "affectedZones": [
+        "https://api.weather.gov/zones/county/CTC011",
+        "https://api.weather.gov/zones/county/RIC009"
+      ],
+      "references": [
+        {
+          "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f11acc13c34f56b309785512f0cba3263e450391.010.1",
+          "identifier": "urn:oid:2.49.0.1.840.0.f11acc13c34f56b309785512f0cba3263e450391.010.1",
+          "sender": "w-nws.webmaster@noaa.gov",
+          "sent": "2026-12-25T21:30:00-05:00"
+        }
+      ],
+      "sent": "2026-12-26T06:17:00-05:00",
+      "effective": "2026-12-26T06:17:00-05:00",
+      "onset": "2026-12-26T06:17:00-05:00",
+      "expires": "2026-12-26T18:30:00-05:00",
+      "ends": null,
+      "status": "Actual",
+      "messageType": "Update",
+      "category": "Met",
+      "severity": "Severe",
+      "certainty": "Observed",
+      "urgency": "Immediate",
+      "event": "Flood Warning",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "senderName": "NWS Boston/Norton MA",
+      "headline": "Flood Warning issued December 26 at 6:17AM EST by NWS Boston/Norton MA",
+      "description": "...The Flood Warning is extended for the following rivers in\nConnecticut...\n\nFarmington River At Simsbury affecting Hartford County.\n\n...The Flood Warning continues for the following rivers in\nConnecticut...Massachusetts...Rhode Island...\n\nConnecticut River At Hartford affecting Middlesex and Hartford\nCounties.\n\nConnecticut River At Thompsonville affecting Hartford and Hampden\nCounties.\n\nPawtuxet River At Cranston affecting Providence and Kent Counties.\n\nPawcatuck River At Wood River Junction affecting Washington County.\n\nPawcatuck River At Westerly affecting Washington and New London\nCounties.\n\nTaunton River Near Bridgewater affecting Bristol and Plymouth\nCounties.\n\nWood River At Hope Valley affecting Washington County.\n\n...The Flood Warning is cancelled for the following rivers in\nMassachusetts...\n\nConnecticut River At Northampton affecting Hampden and Hampshire\nCounties.\n\nAssabet River At Maynard affecting Middlesex and Worcester\nCounties.\n\nFor the Connecticut River...including Montague, Northampton, Holyoke\nDam, Holyoke, Springfield, Thompsonville, Hartford, Middle Haddam...\nModerate flooding is forecast.\nFor the Farmington River...including Unionville, Simsbury,\nTariffville...Minor flooding is forecast.\nFor the Pawtuxet River...including Cranston, Scituate Reservoir...\nMajor flooding is forecast.\nFor the Pawcatuck River...including Wood River Junction, Westerly...\nMinor flooding is forecast.\nFor the Taunton River...including Bridgewater...Minor flooding is\nforecast.\nFor the Wood River...including Hope Valley...Moderate flooding is\nforecast.\n\n* WHAT...Minor flooding is occurring and minor flooding is forecast.\n\n* WHERE...Pawcatuck River at Westerly.\n\n* WHEN...Until further notice.\n\n* IMPACTS...At 9.0 feet, Lowland flooding is anticipated from\nHopkinton downriver through Westerly, Stonington and New\nStonington. Lowest lying homes along Hiscox Road in Westerly are\ninundated by floodwaters. Along Route 3, flooding occurs at homes\nin French Village in Hopkinton. Follow the advice of local\nofficials, and evacuate if asked to do so. Floodwaters may inundate\nRoute 49 by the North Stonington and Stonington town line.\n\n* ADDITIONAL DETAILS...\n- At 5:00 AM EST Saturday the stage was 8.8 feet.\n- Recent Activity...The maximum river stage in the 24 hours ending\nat 5:00 AM EST Saturday was 8.9 feet.\n- Forecast...The river is expected to fall to 8.5 feet early\nTuesday morning.\n- Flood stage is 7.0 feet.\n- http://www.weather.gov/safety/flood",
+      "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nMotorists should not attempt to drive around barricades or drive cars\nthrough flooded areas.\n\nStay tuned to further developments by listening to your local radio,\ntelevision, or NOAA Weather Radio for further information.\n\nEven 6 inches of fast-moving flood water can knock you off your feet\nand a depth of 2 feet will float your car. Never try to walk, swim,\nor drive through such swift water. If you come upon flood waters,\nstop, turn around and go another way.\n\nAdditional information is available at www.weather.gov.\n\nThe next statement will be issued this morning at 730 AM EST.",
+      "response": "Avoid",
+      "note": null,
+      "parameters": {
+        "AWIPSidentifier": [
+          "FLSBOX"
+        ],
+        "WMOidentifier": [
+          "WGUS81 KBOX 261117"
+        ],
+        "NWSheadline": [
+          "FLOOD WARNING REMAINS IN EFFECT UNTIL FURTHER NOTICE"
+        ],
+        "BLOCKCHANNEL": [
+          "EAS",
+          "NWEM",
+          "CMAS"
+        ],
+        "EAS-ORG": [
+          "WXR"
+        ],
+        "VTEC": [
+          "/O.CON.KBOX.FL.W.0022.000000T0000Z-000000T0000Z/"
+        ],
+        "expiredReferences": [
+          "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.405c67075bad30e5f50eecd3eb10e70294a43f60.002.1,2026-12-25T14:45:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.4a5030148c346b49c1dce642ff44e4193db214a2.002.1,2026-12-25T11:24:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.dc655bb86a59a378949216c24df92a494ca179ed.003.1,2026-12-24T22:16:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e7980cd7b928b30aca0c14710b6ca5123726783d.001.1,2026-12-24T11:46:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.26abd0a4b536c6e0df396b6170e20b7792a413a9.003.1,2026-12-24T00:53:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1dd6df548c5618871a80e33243d9a600b9fa8fbf.001.1,2026-12-23T12:33:00-05:00"
+        ]
+      },
+      "scope": "Public",
+      "code": "IPAWSv1.0",
+      "language": "en-US",
+      "web": "http://www.weather.gov",
+      "eventCode": {
+        "SAME": [
+          "FLS"
+        ],
+        "NationalWeatherService": [
+          "FLW"
+        ]
+      }
+    }
+  },
+  "watch": {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.61f33d05b17e819837a7b6f2bed6e64c7e94de89.002.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.61f33d05b17e819837a7b6f2bed6e64c7e94de89.002.1",
+      "@type": "wx:Alert",
+      "id": "urn:oid:2.49.0.1.840.0.61f33d05b17e819837a7b6f2bed6e64c7e94de89.002.1",
+      "areaDesc": "Hartford; Tolland; Windham; Western Franklin; Eastern Franklin; Northern Worcester; Central Middlesex County; Western Essex; Eastern Essex; Western Hampshire; Western Hampden; Eastern Hampshire; Eastern Hampden; Southern Worcester; Western Norfolk; Southeast Middlesex; Suffolk; Eastern Norfolk; Northern Bristol; Western Plymouth; Eastern Plymouth; Southern Bristol; Southern Plymouth; Barnstable; Dukes; Nantucket; Northwest Middlesex County; Northwest Providence; Southeast Providence; Western Kent; Eastern Kent; Washington; Newport; Block Island",
+      "geocode": {
+        "SAME": [
+          "009003",
+          "009013",
+          "009015",
+          "025011",
+          "025027",
+          "025017",
+          "025009",
+          "025015",
+          "025013",
+          "025021",
+          "025025",
+          "025005",
+          "025023",
+          "025001",
+          "025007",
+          "025019",
+          "044007",
+          "044003",
+          "044009",
+          "044005"
+        ],
+        "UGC": [
+          "CTZ002",
+          "CTZ003",
+          "CTZ004",
+          "MAZ002",
+          "MAZ003",
+          "MAZ004",
+          "MAZ005",
+          "MAZ006",
+          "MAZ007",
+          "MAZ008",
+          "MAZ009",
+          "MAZ010",
+          "MAZ011",
+          "MAZ012",
+          "MAZ013",
+          "MAZ014",
+          "MAZ015",
+          "MAZ016",
+          "MAZ017",
+          "MAZ018",
+          "MAZ019",
+          "MAZ020",
+          "MAZ021",
+          "MAZ022",
+          "MAZ023",
+          "MAZ024",
+          "MAZ026",
+          "RIZ001",
+          "RIZ002",
+          "RIZ003",
+          "RIZ004",
+          "RIZ006",
+          "RIZ007",
+          "RIZ008"
+        ]
+      },
+      "affectedZones": [
+        "https://api.weather.gov/zones/forecast/CTZ002",
+        "https://api.weather.gov/zones/forecast/CTZ003",
+        "https://api.weather.gov/zones/forecast/CTZ004",
+        "https://api.weather.gov/zones/forecast/MAZ002",
+        "https://api.weather.gov/zones/forecast/MAZ003",
+        "https://api.weather.gov/zones/forecast/MAZ004",
+        "https://api.weather.gov/zones/forecast/MAZ005",
+        "https://api.weather.gov/zones/forecast/MAZ006",
+        "https://api.weather.gov/zones/forecast/MAZ007",
+        "https://api.weather.gov/zones/forecast/MAZ008",
+        "https://api.weather.gov/zones/forecast/MAZ009",
+        "https://api.weather.gov/zones/forecast/MAZ010",
+        "https://api.weather.gov/zones/forecast/MAZ011",
+        "https://api.weather.gov/zones/forecast/MAZ012",
+        "https://api.weather.gov/zones/forecast/MAZ013",
+        "https://api.weather.gov/zones/forecast/MAZ014",
+        "https://api.weather.gov/zones/forecast/MAZ015",
+        "https://api.weather.gov/zones/forecast/MAZ016",
+        "https://api.weather.gov/zones/forecast/MAZ017",
+        "https://api.weather.gov/zones/forecast/MAZ018",
+        "https://api.weather.gov/zones/forecast/MAZ019",
+        "https://api.weather.gov/zones/forecast/MAZ020",
+        "https://api.weather.gov/zones/forecast/MAZ021",
+        "https://api.weather.gov/zones/forecast/MAZ022",
+        "https://api.weather.gov/zones/forecast/MAZ023",
+        "https://api.weather.gov/zones/forecast/MAZ024",
+        "https://api.weather.gov/zones/forecast/MAZ026",
+        "https://api.weather.gov/zones/forecast/RIZ001",
+        "https://api.weather.gov/zones/forecast/RIZ002",
+        "https://api.weather.gov/zones/forecast/RIZ003",
+        "https://api.weather.gov/zones/forecast/RIZ004",
+        "https://api.weather.gov/zones/forecast/RIZ006",
+        "https://api.weather.gov/zones/forecast/RIZ007",
+        "https://api.weather.gov/zones/forecast/RIZ008"
+      ],
+      "references": [
+        {
+          "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.169bb504190d35c1f5dabbcc10d226d4a624ebf1.001.1",
+          "identifier": "urn:oid:2.49.0.1.840.0.169bb504190d35c1f5dabbcc10d226d4a624ebf1.001.1",
+          "sender": "w-nws.webmaster@noaa.gov",
+          "sent": "2026-12-26T00:25:00-05:00"
+        }
+      ],
+      "sent": "2026-12-26T06:52:00-05:00",
+      "effective": "2026-12-26T06:52:00-05:00",
+      "onset": "2026-12-28T07:00:00-05:00",
+      "expires": "2026-12-26T20:00:00-05:00",
+      "ends": "2026-12-29T07:00:00-05:00",
+      "status": "Actual",
+      "messageType": "Update",
+      "category": "Met",
+      "severity": "Severe",
+      "certainty": "Possible",
+      "urgency": "Future",
+      "event": "Flood Watch",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "senderName": "NWS Boston/Norton MA",
+      "headline": "Flood Watch issued December 26 at 6:52AM EST until December 29 at 7:00AM EST by NWS Boston/Norton MA",
+      "description": "* WHAT...Flooding caused by excessive rainfall continues to be\npossible.\n\n* WHERE...Portions of northern Connecticut, including the following\nareas, Hartford CT, Tolland CT and Windham CT, Massachusetts,\nincluding the following areas, Barnstable MA, Central Middlesex MA,\nDukes MA, Eastern Essex MA, Eastern Franklin MA, Eastern Hampden\nMA, Eastern Hampshire MA, Eastern Norfolk MA, Eastern Plymouth MA,\nNantucket MA, Northern Bristol MA, Northern Middlesex MA, Northern\nWorcester MA, Southeast Middlesex MA, Southern Bristol MA, Southern\nPlymouth MA, Southern Worcester MA, Suffolk MA, Western Essex MA,\nWestern Franklin MA, Western Hampden MA, Western Hampshire MA,\nWestern Norfolk MA and Western Plymouth MA, and Rhode Island,\nincluding the following areas, Block Island RI, Eastern Kent RI,\nNewport RI, Northwest Providence RI, Southeast Providence RI,\nWashington RI and Western Kent RI.\n\n* WHEN...From Monday morning through Tuesday morning.\n\n* IMPACTS...Excessive runoff may result in flooding of rivers,\ncreeks, streams, and other low-lying and flood-prone locations.\nArea creeks and streams are running high and could flood with more\nheavy rain.\n\n* ADDITIONAL DETAILS...\n- Heavy rainfall associated with a coastal storm arrives Monday\nmorning with periods of heavy rainfall lingering through early\nTuesday morning. Rainfall totals between 1 and 3 inches will only\nexacerbate ongoing flood issues especially in rivers that have\nseen moderate to major flooding over the last day or so. Rivers\nthat fall below flood stage over the next 24 to 48 hours may rise\nback into flood stage with any additional rainfall given the\nmoist antecedent conditions.\n- http://www.weather.gov/safety/flood",
+      "instruction": "You should monitor later forecasts and be alert for possible Flood\nWarnings. Those living in areas prone to flooding should be prepared\nto take action should flooding develop.",
+      "response": "Prepare",
+      "note": null,
+      "parameters": {
+        "AWIPSidentifier": [
+          "FFABOX"
+        ],
+        "WMOidentifier": [
+          "WGUS61 KBOX 261152"
+        ],
+        "NWSheadline": [
+          "FLOOD WATCH REMAINS IN EFFECT FROM MONDAY MORNING THROUGH TUESDAY MORNING"
+        ],
+        "BLOCKCHANNEL": [
+          "EAS",
+          "NWEM",
+          "CMAS"
+        ],
+        "EAS-ORG": [
+          "WXR"
+        ],
+        "VTEC": [
+          "/O.CON.KBOX.FA.A.0008.261228T1200Z-261229T1200Z/"
+        ],
+        "eventEndingTime": [
+          "2026-12-29T07:00:00-05:00"
+        ]
+      },
+      "scope": "Public",
+      "code": "IPAWSv1.0",
+      "language": "en-US",
+      "web": "http://www.weather.gov",
+      "eventCode": {
+        "SAME": [
+          "FFA"
+        ],
+        "NationalWeatherService": [
+          "FAA"
+        ]
+      }
+    }
+  }
+}

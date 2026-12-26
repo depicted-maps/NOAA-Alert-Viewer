@@ -24,7 +24,7 @@ def inventory():
     count = query(where="1=1", returnCountOnly="true")["count"]
     features = []
     while len(features) < count:
-        data = query(where="1=1", outFields="stationid,org,name,governing_location,Alert_Timeline_URL", returnGeometry="true", outSR=4326,
+        data = query(where="1=1", outFields="stationid,org,name,governing_location,Alert_Timeline_URL,Public_Name", returnGeometry="true", outSR=4326,
                      orderByFields="OBJECTID ASC", resultOffset=len(features), resultRecordCount=1000)
         batch = data["features"]
         if not batch:
@@ -92,7 +92,7 @@ def build(features, catalog, fixtures=None):
             val = urllib.parse.parse_qs(parsed.query).get("gauge", [""])[0]
             if parsed.netloc != "depicted-maps.github.io" or parsed.path != "/NOAA-Alert-Viewer/" or val not in {sid, lid}:
                 raise ValueError(f"Unexpected existing timeline URL: {sid}, {url}")
-            stations.append({"id": sid, "org": org, "name": a["name"], "state":state, "lid":lid,
+            stations.append({"publicName": a.get("Public_Name"), "id": sid, "org": org, "name": a["name"], "state":state, "lid":lid,
                              "mapping":"verified" if lid else "not_found", "lat":lat, "lon":lon,
                              "offsetKm":offset, "inventoryUrl":url, "nwpsUSGS":p.get("usgsId")})
     for lid, aliases in CURATED_ALIASES.items():
@@ -100,10 +100,12 @@ def build(features, catalog, fixtures=None):
             raise ValueError(f"Curated alias requires review: {lid}")
         points[lid]["aliases"].extend(aliases)
     return {"schema":1,"generatedUtc":datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "source":SERVICE,"metadataSource":NWPS,"stations":stations,"points":list(points.values())}
+            "source":SERVICE,"metadataSource":NWPS,"stations":stations,"points":list(points.values()),
+            "displayNamesSource":"ArcGIS DEMO___StreamGaugesLive/FeatureServer/2: Public_Name",
+            "displayNamesDate":datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
 def main():
     ap=argparse.ArgumentParser()
-    ap.add_argument("--output",type=pathlib.Path,default=pathlib.Path(__file__).resolve().parent.parent/"gauge-registry.json")
+    ap.add_argument("--output",type=pathlib.Path,default=pathlib.Path(__file__).resolve().parent/"gauge-registry.json")
     ap.add_argument("--fixtures",type=pathlib.Path,help="Optional independently collected verification input folder for offline reproduction")
     args=ap.parse_args()
     if args.fixtures:

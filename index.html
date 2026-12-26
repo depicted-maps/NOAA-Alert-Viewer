@@ -17,14 +17,30 @@ h1{font-size:13px;margin:3px 0 5px;line-height:1.35}
 .dot:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid white;outline-offset:3px}
 #branding{text-align:left;font-size:11px;line-height:1.2;color:#fff}
 #events{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin:17px 20px 0}
-.event{font:inherit;font-size:12px;font-weight:400;line-height:1.35;background:#00FF00;color:#000;border:1px solid #00FF00;border-radius:3px;padding:3px 7px;text-align:left;width:100%;display:grid;grid-template-columns:145px minmax(0,1fr);align-items:center;column-gap:8px;text-decoration:none}
+/* Center the entire three-column alert group, not each individual field.
+   Shared column widths keep title, timing and detail link aligned on every banner. */
+.event{font:inherit;font-size:12px;font-weight:400;line-height:1.35;background:#00FF00;color:#000;border:1px solid #00FF00;border-radius:3px;padding:4px 7px;text-align:left;width:100%;display:block;text-decoration:none}
 .event.watch{background:#2E8B57;color:#000;border-color:#2E8B57}.dot.watch{background:#2E8B57}
+.event-content{display:grid;width:100%;max-width:610px;margin-inline:auto;grid-template-columns:144px minmax(0,1fr) 85px;align-items:center;column-gap:10px}
 .event-name{display:flex;align-items:center;gap:5px;min-width:0;font-size:12px;font-weight:700}
 .event-icon{width:20px;height:20px;object-fit:contain;flex:0 0 20px}
-.event-issue{font-size:12px;font-weight:400;min-width:0;overflow-wrap:anywhere}
-.event-detail{text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.event-timing{display:grid;gap:2px;min-width:0;font-size:12px;font-weight:400}
+.event-time-row{display:grid;grid-template-columns:46px 72px 88px minmax(0,1fr);column-gap:4px;align-items:baseline}
+.event-time-row>span{min-width:0}
+.event-detail{text-decoration:underline;text-underline-offset:2px;white-space:nowrap;font-weight:400;justify-self:start}
+.event:not([href]) .event-detail{white-space:normal;text-decoration:none}
 .event[href]{cursor:pointer}.event[href]:hover .event-detail{text-decoration-thickness:2px}
-@media(max-width:440px){.event{grid-template-columns:128px minmax(0,1fr);column-gap:5px;padding-inline:4px}.event-name,.event-issue{font-size:11px}.event-icon{width:18px;height:18px;flex-basis:18px}}
+@media(max-width:690px){
+ .event-content{max-width:400px;grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
+ .event-timing{grid-column:1/-1;grid-row:2}
+ .event-detail{grid-column:2;grid-row:1}
+}
+@media(max-width:425px){
+ .event{padding-inline:7px}
+ .event-timing{font-size:11px}
+ .event-time-row{grid-template-columns:43px 1fr 1.15fr;column-gap:3px;row-gap:1px}
+ .event-date{grid-column:2/-1}
+}
 footer{text-align:left;margin-top:28px;padding-bottom:28px}
 footer .resource-heading{font-weight:600;font-size:inherit}
 footer #source a,footer #pointlink a{display:block;width:fit-content}
@@ -43,7 +59,7 @@ a{color:#82e8e8;text-underline-offset:2px}.event{color:#000}
 [hidden]{display:none!important}
 </style>
 <script src="matcher.js?v=20261226.1" defer></script>
-<script src="app.js?v=20261226.3" defer></script>
+<script src="app.js?v=20261226.4" defer></script>
 </head>
 <body>
 <main>
@@ -57,7 +73,7 @@ a{color:#82e8e8;text-underline-offset:2px}.event{color:#000}
   </section>
   <div id="status" role="status" aria-live="polite">Checking NOAA data…</div>
   <footer>
-    <div class="resource-heading">Useful Real-Time Weather Information</div>
+    <div class="resource-heading">For Guidance Only. See Below for Official Weather Updates.</div>
     <div id="source"></div>
     <div id="pointlink"></div>
   </footer>

@@ -1,6 +1,6 @@
 // Reproducible verification against observed CAP response, not a current weather report.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const M=require('../matcher.js'),registry=require('../gauge-registry.json'),snapshot=require('./snapshot.json'),feed=require('./active-flood-snapshot.json'),sample=require('./westerly-supplied-alert.json');
+const M=require('./matcher.js'),registry=require('./gauge-registry.json'),snapshot=require('./snapshot.json'),feed=require('./active-flood-snapshot.json'),sample=require('./westerly-supplied-alert.json');
 const now=Date.parse(snapshot.retrievedUtc), analysis=M.inspectFeed(feed.features,registry,now), results=[];
 let n=0;
 function eq(a,b,msg){assert.deepEqual(a,b,msg);n++;}
@@ -71,8 +71,8 @@ eq(M.resolveGauge('invalid',registry),null);eq(M.resolveGauge('01118500',registr
 eq(M.dataState(M.resolveGauge('WSTR1',registry),{ok:true,features:[{error:'bad'}]},registry,now).state,'unavailable');
 const csv=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
 const rows=[Object.keys(results[0]),...results.map(x=>Object.values(x))].map(row=>row.map(csv).join(',')).join('\r\n')+'\r\n';
-fs.writeFileSync(path.join(__dirname,'gauge-validation.csv'),rows);
+if(process.argv.includes('--write-report'))fs.writeFileSync(path.join(__dirname,'gauge-validation.csv'),rows);
 const counts={};for(const row of results){const k=row.organization+' '+row.snapshot_result;counts[k]=(counts[k]||0)+1;}
 const report={snapshot,counts,assertions:n,unresolvedOutsideInventory:analysis.unresolved.map(x=>({where:x.a.where,scope:x.a.scope,reason:x.a.reason})),verifiedForecastPointsWithWarnings:expected.size};
-fs.writeFileSync(path.join(__dirname,'validation-summary.json'),JSON.stringify(report,null,2)+'\n');
+if(process.argv.includes('--write-report'))fs.writeFileSync(path.join(__dirname,'validation-summary.json'),JSON.stringify(report,null,2)+'\n');
 console.log(JSON.stringify(report,null,2));
