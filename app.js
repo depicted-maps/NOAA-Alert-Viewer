@@ -43,7 +43,7 @@ function timingRow(parent,label,value){
 function endLabel(p){
  if(Number.isFinite(dateValue(p.ends)))return 'until '+validity(p.ends);
  const when=M.bullet(p.description,'WHEN').replace(/\s+/g,' ').trim();
- return /^until further notice[.!]?$/i.test(when)?'until further notice':'end not specified by NWS';
+ return /^until further notice[.!]?$/i.test(when)?'Until Further Notice':'end not specified by NWS';
 }
 function locationName(r){return (r.a.where||station.name).replace(/\s+/g,' ').replace(/\.$/,'');}
 function impactsExcerpt(p){
@@ -125,7 +125,7 @@ function drawTrack(records,now){
  }
  for(const r of records){const t=dateValue(r.p.sent);const b=document.createElement('button');
  b.className='dot'+(r.p.event==='Flood Watch'?' watch':'');b.type='button';b.style.left=Math.min(100,Math.max(0,(t-start)/86400000*100))+'%';
- const end=endLabel(r.p);b.title=r.p.event+' '+(end==='until further notice'?'Until Further Notice':end)+'\n'+locationName(r);
+ const end=endLabel(r.p);b.title=r.p.event+' '+end+'\n'+locationName(r);
  b.setAttribute('aria-label',b.title);b.addEventListener('click',()=>openBulletinPopup(r));track.append(b);}
 }
 // Official resource links: one whole line per verified office and forecast point.
@@ -151,10 +151,50 @@ function renderGauge(){
 // An exact current NWS CAP record is safer than an office-wide "latest" FLW/FLS/FFA page.
 // Each banner links to its own alert ID, not to a different river's text product.
 const rank={'Flood Warning':0,'Flood Watch':1,'Flood Statement':2};
+// Separate map popup; timeline dots continue to use openBulletinPopup.
+function openAlertMap(r){
+ const p=r.p,url=safeAlertURL(p); if(!url)return;
+ const w=window.open('','_blank','popup,width=900,height=740,resizable=yes,scrollbars=yes');
+ if(!w)return;
+ w.opener=null;
+ const d=w.document;d.open();d.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>');d.close();
+ d.title=p.event+' — NWS alert map';
+ const add=(parent,tag,value)=>{const n=d.createElement(tag);if(value!=null)n.textContent=value;parent.append(n);return n;};
+ add(d.head,'style','body{font:16px Arial,sans-serif;margin:20px;color:#333}h1{margin:0 0 12px;font-size:30px}p{margin:6px 0}#alert-map{height:65vh;min-height:250px;margin-top:16px;background:#eee}small{display:block;margin-top:8px}');
+ const fmt=v=>Number.isFinite(dateValue(v))?new Intl.DateTimeFormat('en-US',{timeZone:zone,month:'2-digit',day:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(v)):'Not specified by NWS';
+ add(d.body,'h1',p.event);add(d.body,'p','Begins: '+fmt(p.onset||p.effective));add(d.body,'p','Ends: '+(Number.isFinite(dateValue(p.ends))?fmt(p.ends):endLabel(p)));
+ const map=add(d.body,'div');map.id='alert-map';const msg=add(d.body,'p','Loading official NWS alert boundaries…');
+ add(d.body,'small','Source: NOAA National Weather Service. Alert affected area, not observed flood extent.');
+ const link=add(d.body,'a','Official NWS alert');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
+ const css=add(d.head,'link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+ const js=add(d.head,'script');
+ const ready=new Promise((resolve,reject)=>{js.onload=resolve;js.onerror=reject;});js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+ (async()=>{try{
+  const f=await fetchJSON(url);const a=f.properties||f;
+  const valid=g=>g&&['Polygon','MultiPolygon'].includes(g.type)&&Array.isArray(g.coordinates)&&g.coordinates.length;
+  let features=[],partial=false;
+  if(valid(f.geometry))features=[{type:'Feature',properties:{},geometry:f.geometry}];
+  else{
+   const zones=[...new Set(a.affectedZones||[])];
+   const results=await Promise.allSettled(zones.map(async z=>{const u=new URL(z);if(u.origin!=='https://api.weather.gov'||!/^\/zones\/[a-z]+\/[A-Z0-9]+$/.test(u.pathname)||u.search||u.hash)throw Error('Invalid zone URL');const g=await fetchJSON(u.href);if(!valid(g.geometry))throw Error('Missing zone geometry');return {type:'Feature',properties:{},geometry:g.geometry};}));
+   features=results.filter(x=>x.status==='fulfilled').map(x=>x.value);partial=results.some(x=>x.status==='rejected');
+  }
+  if(!features.length)throw Error('No official polygon or zone geometry available.');
+  await ready;if(w.closed)return;
+  const L=w.L,m=L.map(map);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);
+  const layer=L.geoJSON({type:'FeatureCollection',features},{style:{color:p.event==='Flood Watch'?'#287c50':'#008b00',weight:3,fillOpacity:.25}}).addTo(m);
+  m.fitBounds(layer.getBounds(),{padding:[20,20],maxZoom:13});
+  msg.textContent=(valid(f.geometry)?'Official NWS alert polygon.':'Official NWS affected zones (not a precise flood boundary).')+(partial?' Some zone boundaries could not be loaded.':'');
+ }catch(e){msg.textContent='Map unavailable: official alert boundaries or map resources could not be loaded. Consult the official NWS alert.';map.hidden=true;}})();
+ ready.catch(()=>{});
+}
+
 function renderBanner(parent,r,now){
  const url=safeAlertURL(r.p),b=document.createElement(url?'a':'div');
  b.className='event'+(r.p.event==='Flood Watch'?' watch':'');
- if(url){b.href=url;b.target='_blank';b.rel='noopener noreferrer';}
+ if(url){b.href=url;b.target='_blank';b.rel='noopener noreferrer';
+  b.addEventListener('click',e=>{e.preventDefault();openAlertMap(r);});
+ }
  const content=text(b,'span','');content.className='event-content';
  const label=text(content,'span','');label.className='event-name';
  const img=document.createElement('img');img.className='event-icon';img.src='assets/warning-triangle.png';img.alt='';img.width=20;img.height=20;
@@ -164,7 +204,9 @@ function renderBanner(parent,r,now){
  const timing=text(content,'span','');timing.className='event-timing';
  if(dateValue(r.p.onset)>dateValue(r.p.sent))timingRow(timing,'Begins',r.p.onset);
  if (r.p.event !== 'Flood Watch' || !(dateValue(r.p.onset) > dateValue(r.p.sent))) timingRow(timing,'Issued',r.p.sent);
- const detail=text(content,'span',url?'View Details':'Details unavailable');detail.className='event-detail';
+ if(Number.isFinite(dateValue(r.p.ends)))timingRow(timing,'Ends',r.p.ends);
+ else if(endLabel(r.p)==='Until Further Notice'){const row=text(timing,'span','');row.className='event-time-row';text(row,'span','Ends:').className='event-time-label';const value=text(row,'span','Until Further Notice');value.style.gridColumn='span 3';}
+ const detail=text(content,'span',url?'View Map':'Map unavailable');detail.className='event-detail';
  parent.append(b);
 }
 // Supplemental Flood Statements must be separately classified by NWS as such.
