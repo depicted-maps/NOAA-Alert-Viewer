@@ -340,7 +340,7 @@ async function load(){
 }
 // Public-facing name is presentation data only. Never use it to resolve alerts.
 const NAME_SERVICE='https://services5.arcgis.com/NxeeqH1IK7OVfjPU/arcgis/rest/services/DEMO___StreamGaugesLive/FeatureServer/2/query';
-const publicName=v=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=500?v.trim():null;
+const publicName=v=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=500?(v.trim().replace(/^(?:NOAA|USGS)\s*-\s*/i,'').trim()||null):null;
 function gaugeHeading(){return publicName(station.publicName)||(point?point.name:station.name.replace(/^(?:NOAA|USGS)\s*-\s*/i,''));}
 async function refreshPublicName(){
  const selected=station;
@@ -354,7 +354,7 @@ async function refreshPublicName(){
   const a=data.features[0]?.attributes;
   if(a?.stationid!==selected.id||station!==selected)return;
   // Blank live value intentionally falls back to the canonical gauge name.
-  $('title').textContent=(publicName(a.Public_Name)||(point?point.name:selected.name.replace(/^(?:NOAA|USGS)\s*-\s*/i,'')))+' Timeline';
+  $('title').textContent=(publicName(a.Public_Name)||(point?point.name:selected.name.replace(/^(?:NOAA|USGS)\s*-\s*/i,'')))+' Watch/Warning';
  }catch{/* Keep the cached/public or canonical title; NOAA alert retrieval is independent. */}
 }
 async function init(){
@@ -366,6 +366,7 @@ async function init(){
   station=M.resolveGauge(requested,registry);
   if(!station){status('Gauge ID not in the verified registry. Warning status unknown.');return;}
   point=station.lid?registry.points.find(p=>p.lid===station.lid):null;
+  $('title').style.fontSize='12px';
   $('title').textContent=gaugeHeading()+' Timeline';
   void refreshPublicName();
   renderOffice();renderGauge();
