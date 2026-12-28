@@ -160,7 +160,7 @@ function openAlertMap(r){
  const d=w.document;d.open();d.write('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body></body></html>');d.close();
  d.title=p.event+' — NWS alert map';
  const add=(parent,tag,value)=>{const n=d.createElement(tag);if(value!=null)n.textContent=value;parent.append(n);return n;};
- add(d.head,'style','body{font:16px Arial,sans-serif;margin:20px;color:#333}h1{margin:0 0 12px;font-size:30px}p{margin:6px 0}#alert-map{height:65vh;min-height:250px;margin-top:16px;background:#eee}small{display:block;margin-top:8px}');
+ add(d.head,'style','body{font:16px Arial,sans-serif;margin:20px;color:#333;height:calc(100vh - 40px);display:flex;flex-direction:column}h1{margin:0 0 12px;font-size:30px}p{margin:6px 0}#alert-map{flex:1 0 250px;min-height:250px;margin-top:16px;background:#eee}#alert-map[hidden]{display:none}small{display:block;margin-top:8px}');
  const fmt=v=>Number.isFinite(dateValue(v))?new Intl.DateTimeFormat('en-US',{timeZone:zone,month:'2-digit',day:'2-digit',year:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'}).format(new Date(v)):'Not specified by NWS';
  add(d.body,'h1',p.event);add(d.body,'p','Begins: '+fmt(p.onset||p.effective));add(d.body,'p','Ends: '+(Number.isFinite(dateValue(p.ends))?fmt(p.ends):endLabel(p)));
  const map=add(d.body,'div');map.id='alert-map';const msg=add(d.body,'p','Loading official NWS alert boundaries…');
@@ -191,9 +191,9 @@ function openAlertMap(r){
   await webmap.load();webmap.add(layer);
   const view=new MapView({container:map,map:webmap,popupEnabled:false});
   await view.when();await layer.load();
-  const extent=await layer.queryExtent();
-  if(!extent.extent)throw Error('No alert extent');
-  await view.goTo(extent.extent.expand(1.2),{animate:false});
+  // Initial framing is the full HUC08 01100007 watershed, not the alert geometry.
+  // WGS84 bounds derived from the bundled pawcatuck-huc8.geojson.
+  await view.goTo({xmin:-71.93323019408751,ymin:41.31577401225053,xmax:-71.48661179338097,ymax:41.681416305137816,spatialReference:{wkid:4326}},{animate:false});
   const legend=d.createElement('div');legend.style.cssText='background:white;color:#333;padding:10px 14px;box-shadow:0 1px 5px #777;font:14px Arial,sans-serif';
   const swatch=add(legend,'span','');swatch.style.cssText=`display:inline-block;width:24px;height:14px;vertical-align:middle;margin-right:8px;border:2px solid rgb(${color.join(',')});background:rgba(${color.join(',')},.25)`;
   add(legend,'span',p.event);view.ui.add(legend,'bottom-left');
