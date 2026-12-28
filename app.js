@@ -180,7 +180,7 @@ function openAlertMap(r){
   }
   if(!features.length||partial)throw Error('Complete official polygon or zone geometry unavailable.');
   const {WebMap,MapView,GeoJSONLayer}=await ready;if(w.closed)return;
-  const webmap=new WebMap({portalItem:{id:'018bacd5993d435cbbc642d25a8ee214',portal:{url:'https://depicted.maps.arcgis.com'}}});
+  const webmap=new WebMap({portalItem:{id:'5027bca926194cdabdc8b239cf19f9c8',portal:{url:'https://depicted.maps.arcgis.com'}}});
   const blob=new w.Blob([JSON.stringify({type:'FeatureCollection',features})],{type:'application/geo+json'});
   const blobURL=w.URL.createObjectURL(blob);
   w.addEventListener('pagehide',()=>w.URL.revokeObjectURL(blobURL),{once:true});
@@ -190,9 +190,7 @@ function openAlertMap(r){
   await webmap.load();webmap.add(layer);
   const view=new MapView({container:map,map:webmap,popupEnabled:false,constraints:{snapToZoom:false}});
   await view.when();await layer.load();
-  // Initial framing is the full HUC08 01100007 watershed, not the alert geometry.
-  // WGS84 bounds derived from the bundled pawcatuck-huc8.geojson.
-  await view.goTo({xmin:-71.93323019408751,ymin:41.31577401225053,xmax:-71.48661179338097,ymax:41.681416305137816,spatialReference:{wkid:4326}},{animate:false});
+  // Preserve the web map's saved initial viewpoint.
   const legend=d.createElement('div');legend.style.cssText='background:white;color:#333;padding:10px 14px;box-shadow:0 1px 5px #777;font:14px Arial,sans-serif';
   const swatch=add(legend,'span','');swatch.style.cssText=`display:inline-block;width:24px;height:14px;vertical-align:middle;margin-right:8px;border:2px solid rgb(${color.join(',')});background:rgba(${color.join(',')},.25)`;
   add(legend,'span',p.event);view.ui.add(legend,'bottom-left');
