@@ -165,7 +165,6 @@ function openAlertMap(r){
  add(d.body,'h1',p.event);add(d.body,'p','Begins: '+fmt(p.onset||p.effective));add(d.body,'p','Ends: '+(Number.isFinite(dateValue(p.ends))?fmt(p.ends):endLabel(p)));
  const map=add(d.body,'div');map.id='alert-map';const msg=add(d.body,'p','Loading official NWS alert boundaries…');
  add(d.body,'small','Source: NOAA National Weather Service. Alert affected area, not observed flood extent.');
- const link=add(d.body,'a','Official NWS alert');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
  const css=add(d.head,'link');css.rel='stylesheet';css.href='https://js.arcgis.com/4.34/esri/themes/light/main.css';
  const js=d.createElement('script');
  const ready=new Promise((resolve,reject)=>{js.onload=()=>{try{w.require(['esri/WebMap','esri/views/MapView','esri/layers/GeoJSONLayer'],(WebMap,MapView,GeoJSONLayer)=>resolve({WebMap,MapView,GeoJSONLayer}),reject);}catch(e){reject(e);}};js.onerror=reject;});js.src='https://js.arcgis.com/4.34/';d.head.append(js);
