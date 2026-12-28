@@ -188,9 +188,8 @@ function openAlertMap(r){
   const color=palette[p.event]||[102,102,102];
   const layer=new GeoJSONLayer({url:blobURL,title:p.event,popupEnabled:false,renderer:{type:'simple',symbol:{type:'simple-fill',color:[...color,0.25],outline:{color:[...color,1],width:2}}}});
   await webmap.load();webmap.add(layer);
-  const view=new MapView({container:map,map:webmap,popupEnabled:false});
+  const view=new MapView({container:map,map:webmap,popupEnabled:false,constraints:{snapToZoom:false}});
   await view.when();await layer.load();
-  const view=new MapView({container:map,map:webmap,popupEnabled:false});
   // Initial framing is the full HUC08 01100007 watershed, not the alert geometry.
   // WGS84 bounds derived from the bundled pawcatuck-huc8.geojson.
   await view.goTo({xmin:-71.93323019408751,ymin:41.31577401225053,xmax:-71.48661179338097,ymax:41.681416305137816,spatialReference:{wkid:4326}},{animate:false});
