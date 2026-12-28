@@ -166,9 +166,9 @@ function openAlertMap(r){
  const map=add(d.body,'div');map.id='alert-map';const msg=add(d.body,'p','Loading official NWS alert boundaries…');
  add(d.body,'small','Source: NOAA National Weather Service. Alert affected area, not observed flood extent.');
  const link=add(d.body,'a','Official NWS alert');link.href=url;link.target='_blank';link.rel='noopener noreferrer';
- const css=add(d.head,'link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
- const js=add(d.head,'script');
- const ready=new Promise((resolve,reject)=>{js.onload=resolve;js.onerror=reject;});js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+ const css=add(d.head,'link');css.rel='stylesheet';css.href='https://js.arcgis.com/4.34/esri/themes/light/main.css';
+ const js=d.createElement('script');
+ const ready=new Promise((resolve,reject)=>{js.onload=()=>{try{w.require(['esri/WebMap','esri/views/MapView','esri/layers/GeoJSONLayer'],(WebMap,MapView,GeoJSONLayer)=>resolve({WebMap,MapView,GeoJSONLayer}),reject);}catch(e){reject(e);}};js.onerror=reject;});js.src='https://js.arcgis.com/4.34/';d.head.append(js);
  (async()=>{try{
   const f=await fetchJSON(url);const a=f.properties||f;
   const valid=g=>g&&['Polygon','MultiPolygon'].includes(g.type)&&Array.isArray(g.coordinates)&&g.coordinates.length;
@@ -179,11 +179,24 @@ function openAlertMap(r){
    const results=await Promise.allSettled(zones.map(async z=>{const u=new URL(z);if(u.origin!=='https://api.weather.gov'||!/^\/zones\/[a-z]+\/[A-Z0-9]+$/.test(u.pathname)||u.search||u.hash)throw Error('Invalid zone URL');const g=await fetchJSON(u.href);if(!valid(g.geometry))throw Error('Missing zone geometry');return {type:'Feature',properties:{},geometry:g.geometry};}));
    features=results.filter(x=>x.status==='fulfilled').map(x=>x.value);partial=results.some(x=>x.status==='rejected');
   }
-  if(!features.length)throw Error('No official polygon or zone geometry available.');
-  await ready;if(w.closed)return;
-  const L=w.L,m=L.map(map);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(m);
-  const layer=L.geoJSON({type:'FeatureCollection',features},{style:{color:p.event==='Flood Watch'?'#287c50':'#008b00',weight:3,fillOpacity:.25}}).addTo(m);
-  m.fitBounds(layer.getBounds(),{padding:[20,20],maxZoom:13});
+  if(!features.length||partial)throw Error('Complete official polygon or zone geometry unavailable.');
+  const {WebMap,MapView,GeoJSONLayer}=await ready;if(w.closed)return;
+  const webmap=new WebMap({portalItem:{id:'018bacd5993d435cbbc642d25a8ee214',portal:{url:'https://depicted.maps.arcgis.com'}}});
+  const blob=new w.Blob([JSON.stringify({type:'FeatureCollection',features})],{type:'application/geo+json'});
+  const blobURL=w.URL.createObjectURL(blob);
+  w.addEventListener('pagehide',()=>w.URL.revokeObjectURL(blobURL),{once:true});
+  const palette={'Flood Watch':[46,139,87],'Flood Warning':[0,255,0],'Flash Flood Warning':[139,0,0],'Tornado Watch':[255,255,0],'Tornado Warning':[255,0,0],'Severe Thunderstorm Watch':[219,112,147],'Severe Thunderstorm Warning':[255,165,0]};
+  const color=palette[p.event]||[102,102,102];
+  const layer=new GeoJSONLayer({url:blobURL,title:p.event,popupEnabled:false,renderer:{type:'simple',symbol:{type:'simple-fill',color:[...color,0.25],outline:{color:[...color,1],width:2}}}});
+  await webmap.load();webmap.add(layer);
+  const view=new MapView({container:map,map:webmap,popupEnabled:false});
+  await view.when();await layer.load();
+  const extent=await layer.queryExtent();
+  if(!extent.extent)throw Error('No alert extent');
+  await view.goTo(extent.extent.expand(1.2),{animate:false});
+  const legend=d.createElement('div');legend.style.cssText='background:white;color:#333;padding:10px 14px;box-shadow:0 1px 5px #777;font:14px Arial,sans-serif';
+  const swatch=add(legend,'span','');swatch.style.cssText=`display:inline-block;width:24px;height:14px;vertical-align:middle;margin-right:8px;border:2px solid rgb(${color.join(',')});background:rgba(${color.join(',')},.25)`;
+  add(legend,'span',p.event);view.ui.add(legend,'bottom-left');
   msg.textContent=(valid(f.geometry)?'Official NWS alert polygon.':'Official NWS affected zones (not a precise flood boundary).')+(partial?' Some zone boundaries could not be loaded.':'');
  }catch(e){msg.textContent='Map unavailable: official alert boundaries or map resources could not be loaded. Consult the official NWS alert.';map.hidden=true;}})();
  ready.catch(()=>{});
